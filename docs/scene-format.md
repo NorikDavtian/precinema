@@ -12,7 +12,7 @@ find a rigged stand-in in different places.
 | Key | Meaning |
 | --- | --- |
 | `film`, `scene` | Shown in the viewer's title bar |
-| `render` | `{width, height, fps, background}` |
+| `render` | `{width, height, fps, background, aspect}`. `aspect` is the frame in the viewer, as `"21:9"`; leave it out for 16:9. A lens keeps its height in the frame, so a wider frame shows more at the sides. The Blender renderer takes its frame from `width` and `height` |
 | `objects` | Everything on the set |
 | `cameras` | The cameras |
 | `cut` | `[{camera, seconds}]`: the shots in order. Without it, every camera plays once |
@@ -30,7 +30,7 @@ to exist only for part of the scene, with `fade` seconds to fade in.
 | `pos`, `size`, `color` | Center, full size, color |
 | `rot` | `[x, y, z]` rotation |
 | `array` | `{count, step}`: repeat the box along a step |
-| `shape` | `cylinder` (a disc, flat along its thinnest side), `round` (a rod along y) or `nose` (a rod that tapers toward +y). Leave out for a box |
+| `shape` | `cylinder` (a disc, flat along its thinnest side), `round` (a rod along y), `nose` (a rod that tapers toward +y) or `flame` (a cone, point up). Leave out for a box |
 | `cutaway` | `true` makes it see-through in "Cameras in 3D", so a wall does not hide the set. Viewer only |
 | `glow` | The box gives off its own color at this strength, such as a screen or a lamp. It does not light other things |
 | `keys` | `[{t, pos, rot}]`: move and turn over time, eased between keys. `"linear": true` on the box keeps a steady speed |
@@ -140,4 +140,5 @@ the page, or `?scene=path/to/film.json`; a film cannot be opened by dropping the
 shots are separate. It starts in "Cameras in 3D": every camera of the cut is a numbered body with
 its path, and the one shooting now is orange. Shots are built as they are needed, and playback
 drops frames rather than slowing down. Films are viewer-only: the Blender renderer takes one shot's
-scene file at a time. Leave `path` out of a camera that does not move.
+scene file at a time. Leave `path` out of a camera that does not move. A film sets its frame with
+`"aspect": "21:9"` beside `title`; it holds for every shot, and the shots' own `aspect` is not read.

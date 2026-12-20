@@ -2,6 +2,7 @@
 
 ## 2026-12-20
 
+- A film can set its frame, such as 21:9, and a box can be a `flame`, in the viewer and the Blender renderer (#13).
 - The viewer fits a phone screen, also for a film with many shots (#11).
 - The viewer plays a whole film with more than one cut, and "Cameras in 3D" shows every camera in the set with its path. Cameras can follow a path with zoom, roll and handheld; figures can half-sit, act with their face and hold things. The film crew is in the repo as skills: 28 roles, `film-crew` to run them, and `precinema` for the tool (#10).
 

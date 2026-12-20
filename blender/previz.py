@@ -140,6 +140,8 @@ def box(name, pos, size, rot=None, color=None, parent=None, glow=0.0, shape=None
             t = 0.22 if shape == "nose" and z > 0 else 1.0
             v.co = [x * size[0] * t, z * size[1], -y * size[2] * t]
         return o
+    if shape == "flame":  # a cone, point up
+        return mesh(bpy.ops.mesh.primitive_cone_add, color, pos, parent, size, rot, name, glow, vertices=7, radius1=0.5, radius2=0, depth=1)
     return mesh(bpy.ops.mesh.primitive_cube_add, color, pos, parent, size, rot, name, glow, size=1)
 
 

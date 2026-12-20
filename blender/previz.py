@@ -1,21 +1,16 @@
-"""previz.py: a scene written as data becomes low-poly stills and clips, for $0.
+"""previz.py: a scene written as data becomes low-poly stills, clips and a cut, for $0.
 
-    blender -b -P previz.py -- scene.json out_dir [--stills-only] [--save-blend]
+    blender -b -P blender/previz.py -- scene.json out_dir [--stills-only] [--keep-frames] [--save-blend]
 
-Scene JSON (meters, z up, degrees):
-  render:  {"width": 960, "height": 540, "fps": 12, "background": [r,g,b]}
-  objects: [{"kind": "box",    "name", "pos": [x,y,z], "size": [x,y,z], "rot": [x,y,z],
-             "color": [r,g,b,a], "array": {"count": n, "step": [x,y,z]}},
-            {"kind": "beam",   "from": [x,y,z], "to": [x,y,z], "r0": 0.1, "r1": 2.5, "color": [r,g,b,a]},
-            {"kind": "figure", "pos": [x,y,z], "facing": deg, "pose": "stand"|"sit", "height": 1.75,
-             "color": [r,g,b,a], "glb": "/path/to/rigged.glb" (optional; falls back to a mannequin)}]
-  cameras: [{"name", "lens": mm, "pos": [x,y,z], "look_at": [x,y,z],
-             "move": {"seconds": 4, "pos": [x,y,z], "look_at": [x,y,z]}}]
+The scene format is in docs/scene-format.md. This renderer plays what the live viewer plays:
+figures that walk a path, lean, reach and sit; objects that appear on cue and fade in; boxes
+that move and hinge on keys; and the cut list. It works a frame at a time: for every frame of
+every shot it places everything where the scene says it is at that second, then renders.
 
-Out: <name>.png per camera, <name>.mp4 per camera with a move, sheet.png, and scene.blend with --save-blend.
-Every figure is a stand-in for position and movement only.
+Out, per shot of the cut: NN_<camera>.png (the shot's middle frame) and NN_<camera>.mp4;
+then cut.mp4 (every shot joined) and sheet.png (every still in a row).
 """
-import bpy, json, math, os, subprocess, sys
+import bpy, json, math, os, shutil, subprocess, sys
 from mathutils import Vector
 
 argv = sys.argv[sys.argv.index("--") + 1:]
@@ -23,14 +18,16 @@ scene_path, out_dir = argv[0], argv[1]
 stills_only = "--stills-only" in argv
 spec = json.load(open(scene_path))
 os.makedirs(out_dir, exist_ok=True)
+rad = math.radians
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 R = spec.get("render", {})
+FPS = R.get("fps", 12)
 scene.render.engine = "BLENDER_WORKBENCH"
 scene.render.resolution_x = R.get("width", 960)
 scene.render.resolution_y = R.get("height", 540)
-scene.render.fps = R.get("fps", 12)
+scene.render.fps = FPS
 sh = scene.display.shading
 sh.light = "STUDIO"
 sh.color_type = "OBJECT"
@@ -42,13 +39,15 @@ world = bpy.data.worlds.new("w")
 world.color = R.get("background", [0.02, 0.02, 0.025])
 scene.world = world
 scene.render.film_transparent = False
-# burn the camera name, lens and frame into each picture
+scene.render.image_settings.file_format = "PNG"
+# burn the camera name, lens, frame and the shot's note into each picture
 scene.render.use_stamp = True
 for k in ("date", "time", "render_time", "filename", "scene", "memory", "hostname", "marker", "sequencer_strip"):
     setattr(scene.render, "use_stamp_" + k, False)
 scene.render.use_stamp_camera = True
 scene.render.use_stamp_lens = True
 scene.render.use_stamp_frame = True
+scene.render.use_stamp_note = True
 scene.render.stamp_font_size = 14
 
 
@@ -57,53 +56,125 @@ def rgba(c, default=(0.5, 0.5, 0.52, 1.0)):
     return c + [1.0] if len(c) == 3 else c
 
 
-def link(obj, color=None):
-    if obj.name not in scene.collection.objects:
-        scene.collection.objects.link(obj)
-    obj.color = rgba(color)
-    return obj
+def empty(name, parent=None, loc=(0, 0, 0)):
+    e = bpy.data.objects.new(name, None)
+    scene.collection.objects.link(e)
+    e.parent = parent
+    e.location = loc
+    return e
 
 
-def box(name, pos, size, rot=(0, 0, 0), color=None):
-    bpy.ops.mesh.primitive_cube_add(size=1, location=pos, rotation=[math.radians(a) for a in rot])
+def mesh(op, color, loc=(0, 0, 0), parent=None, scale=None, rot=None, name=None, **kw):
+    """Add one primitive. loc, rot and scale are local to the parent."""
+    op(**kw)
     o = bpy.context.object
-    o.name = name
-    o.scale = size
-    return link(o, color)
+    if name:
+        o.name = name
+    o.parent = parent
+    o.location = loc
+    if rot:
+        o.rotation_euler = [rad(a) for a in rot]
+    if scale:
+        o.scale = scale
+    o.color = rgba(color)
+    return o
 
 
-def beam(name, a, b, r0, r1, color):
-    a, b = Vector(a), Vector(b)
-    d = b - a
-    bpy.ops.mesh.primitive_cone_add(vertices=24, radius1=r0, radius2=r1, depth=d.length, location=(a + b) / 2)
-    o = bpy.context.object
-    o.name = name
-    o.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
-    o.display.show_shadows = False
-    return link(o, color)
+def box(name, pos, size, rot=None, color=None, parent=None):
+    return mesh(bpy.ops.mesh.primitive_cube_add, color, pos, parent, size, rot, name, size=1)
 
 
-def mannequin(name, pos, facing, pose, height, color):
-    """A figure in five boxes: enough to read position, facing and sit or stand."""
-    root = bpy.data.objects.new(name, None)
-    scene.collection.objects.link(root)
+def family(root):
+    out = [root]
+    for c in root.children:
+        out += family(c)
+    return out
+
+
+def block_figure(name, pose, height, color, parent):
+    """The old stand-in in four boxes; used only when a rigged model fails to load."""
     k = height / 1.75
-    parts = []
-    if pose == "sit":
-        parts = [("hips", (0, 0.05, 0.50), (0.36, 0.42, 0.16)), ("legs", (0, 0.30, 0.25), (0.34, 0.14, 0.50)),
-                 ("torso", (0, -0.08, 0.86), (0.40, 0.22, 0.58)), ("head", (0, -0.06, 1.28), (0.20, 0.22, 0.24))]
-    else:
-        parts = [("legs", (0, 0, 0.44), (0.32, 0.20, 0.88)), ("torso", (0, 0, 1.18), (0.42, 0.24, 0.60)),
-                 ("head", (0, 0, 1.62), (0.20, 0.22, 0.24)), ("nose", (0, 0.13, 1.62), (0.05, 0.06, 0.05))]
-    for pn, p, s in parts:
-        o = box(f"{name}.{pn}", [v * k for v in p], [v * k for v in s], color=color)
-        o.parent = root
-    root.location = pos
-    root.rotation_euler[2] = math.radians(facing)
-    return root
+    for pn, p, s in [("legs", (0, 0, 0.44), (0.32, 0.20, 0.88)), ("torso", (0, 0, 1.18), (0.42, 0.24, 0.60)),
+                     ("head", (0, 0, 1.62), (0.20, 0.22, 0.24)), ("nose", (0, 0.13, 1.62), (0.05, 0.06, 0.05))]:
+        box(f"{name}.{pn}", [v * k for v in p], [v * k for v in s], color=color, parent=parent)
 
 
-def glb_figure(name, path, pos, facing, height, color):
+def figure(name, o, pose, parent):
+    """A jointed low-poly person, the same shapes the viewer draws. Faces +y; feet at the origin.
+    Sizes are written y-up as in the viewer: P() turns (x, up, back) into Blender's (x, -back, up)."""
+    k = o.get("height", 1.75) / 1.75
+    b = {"slim": 0.85, "heavy": 1.28}.get(o.get("build"), 1.0)
+    sit = pose == "sit"
+    c = rgba(o.get("color"), (0.6, 0.6, 0.62, 1.0))
+    al = c[3]
+    sk = list(o["skin"]) + [al] if o.get("skin") else c
+    dk = [c[0] * 0.5, c[1] * 0.5, c[2] * 0.5, al]
+    hc = list(o["hair_color"]) + [al] if o.get("hair_color") else [c[0] * 0.3, c[1] * 0.3, c[2] * 0.3, al]
+    root = empty(name + ".root", parent)
+    root.scale = (k, k, k)
+    up = empty(name + ".up", root, (0, 0, 0.9))  # everything above the hips, so the figure can lean
+
+    def P(op, col, x, y, z, par=root, scale=None, **kw):
+        return mesh(op, col, (x, -z, y), par, scale, **kw)
+
+    def cyl(col, rt, rb, h, x, y, z, par=root, n=6, open_=False, scale=None):
+        return P(bpy.ops.mesh.primitive_cone_add, col, x, y, z, par, scale, vertices=n, radius1=rb, radius2=rt,
+                 depth=h, end_fill_type="NOTHING" if open_ else "NGON")
+
+    def ico(col, r, x, y, z, par=root, sub=1, scale=None):
+        return P(bpy.ops.mesh.primitive_ico_sphere_add, col, x, y, z, par, scale, subdivisions=sub, radius=r)
+
+    def bx(col, sx, sy, sz, x, y, z, par=root):
+        return P(bpy.ops.mesh.primitive_cube_add, col, x, y, z, par, (sx, sz, sy), size=1)
+
+    cyl(c, 0.2 * b, 0.15 * b, 0.52, 0, 0.27, 0, up, scale=(1, 0.62, 1))
+    cyl(dk, 0.15 * b, 0.16 * b, 0.16, 0, 0.9, 0, scale=(1, 0.62, 1))
+    cyl(sk, 0.05, 0.05, 0.08, 0, 0.57, 0, up)
+    ico(sk, 0.115, 0, 0.72, 0, up, sub=2)
+    bx(sk, 0.04, 0.04, 0.05, 0, 0.71, -0.115, up)
+    for d in (-1, 1):
+        bx(hc, 0.028, 0.02, 0.02, d * 0.042, 0.74, -0.106, up)
+
+    def limb(par, x, y, r, l1, l2, col):
+        a = empty(name + ".limb", par, (x, 0, y))
+        cyl(col, r, r * 0.85, l1, 0, -l1 / 2, 0, a)
+        j = empty(name + ".joint", a, (0, 0, -l1))
+        cyl(col, r * 0.85, r * 0.7, l2, 0, -l2 / 2, 0, j)
+        return a, j
+
+    legs, arms = [], []
+    for d in (-1, 1):
+        a, j = limb(root, d * 0.09 * b, 0.9, 0.075 * b, 0.42, 0.42, dk)
+        bx(hc, 0.09, 0.06, 0.22, 0, -0.45, -0.05, j)
+        legs.append((a, j))
+    for d in (-1, 1):
+        a, j = limb(up, d * (0.2 * b + 0.05), 0.5, 0.05 * b, 0.29, 0.27, c)
+        ico(sk, 0.045, 0, -0.30, 0, j)
+        arms.append((a, j))
+    if o.get("hair"):
+        ico(hc, 0.127, 0, 0.765, 0.012, up, sub=2, scale=(1, 1, 0.6))
+        if o["hair"] == "long":
+            bx(hc, 0.21, 0.32, 0.08, 0, 0.6, 0.1, up)
+        if o["hair"] == "bun":
+            ico(hc, 0.06, 0, 0.83, 0.1, up)
+    if o.get("hat") == "cap":
+        cyl(hc, 0.125, 0.128, 0.05, 0, 0.83, 0, up, n=8)
+        bx(hc, 0.17, 0.02, 0.12, 0, 0.81, -0.16, up)
+    if o.get("hat") == "brim":
+        cyl(hc, 0.11, 0.12, 0.1, 0, 0.86, 0, up, n=8)
+        cyl(hc, 0.23, 0.23, 0.015, 0, 0.81, 0, up, n=10)
+    if o.get("coat") and not sit:
+        cyl(c, 0.16 * b, 0.25 * b, 0.5, 0, 0.68, 0, open_=True, scale=(1, 0.7, 1))
+    if sit:
+        root.location.z = -0.43 * k
+        for a, j in legs:
+            a.rotation_euler.x, j.rotation_euler.x = math.pi / 2, -math.pi / 2
+        for a, j in arms:
+            a.rotation_euler.x, j.rotation_euler.x = 0.45, 0.7
+    return {"root": root, "legs": legs, "arms": arms, "up": up}
+
+
+def glb_figure(name, path, height, color, parent):
     before = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=path)
     new = [o for o in bpy.data.objects if o not in before]
@@ -113,9 +184,8 @@ def glb_figure(name, path, pos, facing, height, color):
         raise RuntimeError("no mesh in " + path)
     lo = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
     hi = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
-    root = bpy.data.objects.new(name, None)
-    scene.collection.objects.link(root)
-    # stand the model on its feet at the origin, then scale and place the root
+    # stand the model on its feet at the origin; glTF models face -Y in Blender, a figure faces +Y
+    root = empty(name + ".model", parent)
     for o in new:
         if o.parent is None:
             o.location -= Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z))
@@ -124,45 +194,66 @@ def glb_figure(name, path, pos, facing, height, color):
             o.color = rgba(color)
     s = height / max(hi.z - lo.z, 1e-6)
     root.scale = (s, s, s)
-    root.location = pos
-    # glTF models face -Y in Blender; a facing of 0 here means looking toward +Y
-    root.rotation_euler[2] = math.radians(facing + 180)
-    return root
+    root.rotation_euler.z = math.pi
 
 
+# ---- build the set
+timed, keyed, walkers = [], [], []
 for i, o in enumerate(spec.get("objects", [])):
     kind, name = o["kind"], o.get("name", f"{o['kind']}{i}")
-    if kind == "box":
+    if kind == "box" and o.get("pivot"):
+        node = empty(name, loc=o["pivot"])
+        box(name + ".m", [o["pos"][j] - o["pivot"][j] for j in range(3)], o["size"], None, o.get("color"), node)
+        if o.get("rot"):
+            node.rotation_euler = [rad(a) for a in o["rot"]]
+        if o.get("keys"):
+            keyed.append((node, o, True))
+    elif kind == "box":
+        node = empty(name)
         arr = o.get("array", {"count": 1, "step": [0, 0, 0]})
         for n in range(arr["count"]):
-            p = [o["pos"][j] + arr["step"][j] * n for j in range(3)]
-            box(f"{name}.{n}", p, o["size"], o.get("rot", (0, 0, 0)), o.get("color"))
+            m = box(f"{name}.{n}", [o["pos"][j] + arr["step"][j] * n for j in range(3)], o["size"], o.get("rot"),
+                    o.get("color"), node)
+        if o.get("keys"):
+            keyed.append((m, o, False))
     elif kind == "beam":
-        beam(name, o["from"], o["to"], o.get("r0", 0.1), o.get("r1", 2.0), o.get("color", [1, 0.95, 0.85, 0.15]))
+        a, b = Vector(o["from"]), Vector(o["to"])
+        d = b - a
+        node = mesh(bpy.ops.mesh.primitive_cone_add, o.get("color", [1, 0.95, 0.85, 0.15]), (a + b) / 2, name=name,
+                    vertices=24, radius1=o.get("r0", 0.1), radius2=o.get("r1", 2.0), depth=d.length)
+        node.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
+        node.display.show_shadows = False
     elif kind == "figure":
-        args = (o["pos"], o.get("facing", 0), o.get("height", 1.75), o.get("color", [0.8, 0.8, 0.8, 1]))
-        made = False
-        if o.get("glb") and os.path.exists(o["glb"]) and o.get("pose", "stand") == "stand":
+        node = empty(name, loc=o["pos"])
+        node.rotation_euler.z = rad(o.get("facing", 0))
+        pose = o.get("pose", "stand")
+        w = {"o": o, "node": node, "limbs": None, "sit": None}
+        body = empty(name + ".body", node)
+        if o.get("glb") and os.path.exists(o["glb"]) and pose == "stand":
             try:
-                glb_figure(name, o["glb"], *args)
-                made = True
+                glb_figure(name, o["glb"], o.get("height", 1.75), o.get("color"), body)
             except Exception as e:  # a stand-in is never worth a failed run
-                print("previz: glb failed, using mannequin:", e)
-        if not made:
-            mannequin(name, args[0], args[1], o.get("pose", "stand"), args[2], args[3])
+                print("previz: glb failed, using a block figure:", e)
+                block_figure(name, pose, o.get("height", 1.75), o.get("color"), body)
+        else:
+            f = figure(name, o, pose, body)
+            if pose == "stand":
+                w["limbs"] = f
+        w["body"] = family(body)
+        if any(k.get("pose") == "sit" for k in o.get("path", [])):
+            seat = empty(name + ".sit", node)
+            figure(name + ".s", o, "sit", seat)
+            w["sit"] = family(seat)
+        walkers.append(w)
     else:
         raise SystemExit(f"previz: unknown kind {kind!r}")
+    fam = family(node)
+    if o.get("show"):
+        timed.append((fam, o["show"], o.get("fade")))
+    for m in fam:  # remember each part's own opacity, for fades
+        m["alpha"] = m.color[3]
 
-
-def aim(cam, pos, target, frame=None):
-    cam.location = pos
-    cam.rotation_euler = (Vector(target) - Vector(pos)).to_track_quat("-Z", "Y").to_euler()
-    if frame is not None:
-        cam.keyframe_insert("location", frame=frame)
-        cam.keyframe_insert("rotation_euler", frame=frame)
-
-
-stills = []
+cams = {}
 for c in spec["cameras"]:
     data = bpy.data.cameras.new(c["name"])
     data.lens = c.get("lens", 35)
@@ -170,43 +261,136 @@ for c in spec["cameras"]:
     data.clip_end = 500
     cam = bpy.data.objects.new(c["name"], data)
     scene.collection.objects.link(cam)
-    scene.camera = cam
-    move = c.get("move")
-    frames = int(move["seconds"] * scene.render.fps) if move else 1
-    aim(cam, c["pos"], c["look_at"], 1 if move else None)
-    if move:
-        aim(cam, move.get("pos", c["pos"]), move.get("look_at", c["look_at"]), frames)
-    scene.frame_start, scene.frame_end = 1, frames
-    scene.render.use_stamp_note = True
-    scene.render.stamp_note_text = c.get("note", "")
-    # still: the first frame
-    scene.frame_set(1)
-    scene.render.image_settings.file_format = "PNG"
-    scene.render.filepath = os.path.join(out_dir, c["name"] + ".png")
-    bpy.ops.render.render(write_still=True)
-    stills.append(scene.render.filepath)
-    if move and not stills_only:
-        scene.render.image_settings.file_format = "FFMPEG"
-        scene.render.ffmpeg.format = "MPEG4"
-        scene.render.ffmpeg.codec = "H264"
-        scene.render.ffmpeg.constant_rate_factor = "MEDIUM"
-        scene.render.filepath = os.path.join(out_dir, c["name"] + "_")
-        bpy.ops.render.render(animation=True)
-        made = os.path.join(out_dir, f"{c['name']}_{1:04d}-{frames:04d}.mp4")
-        if os.path.exists(made):
-            os.replace(made, os.path.join(out_dir, c["name"] + ".mp4"))
+    cams[c["name"]] = (cam, c)
 
-if "--save-blend" in argv:  # large when a rigged stand-in is imported
+# the cut: each shot is a camera and a length; without a cut list, every camera plays once
+shots = [(s["camera"], s["seconds"]) for s in spec.get("cut", []) if s["camera"] in cams] or [
+    (c["name"], c.get("cut") or (c.get("move") or {}).get("seconds") or 3) for c in spec["cameras"]]
+
+clamp = lambda v: min(max(v, 0.0), 1.0)
+ease = lambda u: u * u * (3 - 2 * u)  # ease in and out, as the viewer does
+mix = lambda a, b, u: [a[j] + (b[j] - a[j]) * u for j in range(len(a))]
+
+
+def span(keys, T):
+    i = 0
+    while i < len(keys) - 1 and T >= keys[i + 1]["t"]:
+        i += 1
+    a, b = keys[i], keys[min(i + 1, len(keys) - 1)]
+    return i, a, b, (clamp((T - a["t"]) / (b["t"] - a["t"])) if b["t"] > a["t"] else 0.0)
+
+
+def act(T):
+    """Put everything where the scene says it is at second T. Mirrors the viewer's act()."""
+    seen = {}
+    for fam, show, fade in timed:
+        on = T >= show[0] and (show[1] is None or T < show[1])
+        u = clamp((T - show[0]) / fade) if fade and on else 1.0
+        for m in fam:
+            seen[m.name] = on
+            m.color[3] = m["alpha"] * u
+    for m, o, hinge in keyed:
+        _, a, b, u = span(o["keys"], T)
+        u = ease(u)
+        if not hinge:
+            pa = a.get("pos", o["pos"])
+            m.location = mix(pa, b.get("pos", pa), u)
+        ra = a.get("rot") or o.get("rot") or [0, 0, 0]
+        m.rotation_euler = [rad(v) for v in mix(ra, b.get("rot") or ra, u)]
+    for w in walkers:
+        o, path = w["o"], w["o"].get("path")
+        moving, dist, lean, arm, down = False, 0.0, 0.0, 0.0, False
+        if path:
+            i, a, b, u = span(path, T)
+            A, B = Vector(a["pos"]), Vector(b["pos"])
+            lean = a.get("lean", 0) + (b.get("lean", 0) - a.get("lean", 0)) * u
+            arm = a.get("arm", 0) + (b.get("arm", 0) - a.get("arm", 0)) * u
+            dist = sum((Vector(path[j]["pos"]) - Vector(path[j + 1]["pos"])).length for j in range(i)) + (B - A).length * u
+            w["node"].location = A.lerp(B, u)
+            moving = 0 < u < 1 and (B - A).length > 0.01
+            if moving and a.get("facing") is None:
+                w["node"].rotation_euler.z = math.atan2(-(B.x - A.x), B.y - A.y)  # face where it walks
+            else:
+                w["node"].rotation_euler.z = rad(a["facing"] if a.get("facing") is not None else o.get("facing", 0))
+            down = a.get("pose") == "sit"
+        L = w["limbs"]
+        if L:
+            v = math.sin(dist / 1.4 * math.pi * 2) if moving else 0.0  # a stride every 1.4 m
+            for n, (a_, j_) in enumerate(L["legs"]):
+                q = -v if n else v
+                a_.rotation_euler.x, j_.rotation_euler.x = q * 0.55, -max(0.0, -q) * 0.8
+            for n, (a_, j_) in enumerate(L["arms"]):
+                q = v if n else -v
+                a_.rotation_euler.x, j_.rotation_euler.x = q * 0.45, (0.3 if moving else 0.08)
+            L["up"].rotation_euler.x = -rad(lean)
+            if arm:
+                L["arms"][1][0].rotation_euler.x, L["arms"][1][1].rotation_euler.x = rad(arm), 0.1
+        if w["sit"]:
+            for m in w["body"]:
+                seen[m.name] = seen.get(m.name, True) and not down
+            for m in w["sit"]:
+                seen[m.name] = seen.get(m.name, True) and down
+    for name, on in seen.items():
+        bpy.data.objects[name].hide_render = not on
+
+
+def aim(cam, c, sec):
+    m = c.get("move")
+    u = ease(clamp(sec / m["seconds"])) if m else 0.0
+    pos = mix(c["pos"], m.get("pos", c["pos"]), u) if m else c["pos"]
+    look = mix(c["look_at"], m.get("look_at", c["look_at"]), u) if m else c["look_at"]
+    cam.location = pos
+    cam.rotation_euler = (Vector(look) - Vector(pos)).to_track_quat("-Z", "Y").to_euler()
+
+
+def ffmpeg(*args):
+    try:
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *args], check=True)
+        return True
+    except Exception as e:
+        print("previz: ffmpeg failed:", e)
+        return False
+
+
+frames_dir = os.path.join(out_dir, "frames")
+stills, clips, start, frame_no = [], [], 0.0, 0
+for n, (cam_name, seconds) in enumerate(shots, 1):
+    cam, c = cams[cam_name]
+    tag = f"{n:02d}_{cam_name}"
+    count = max(1, round(seconds * FPS))
+    scene.camera = cam
+    scene.render.stamp_note_text = c.get("note", "")
+    shot_dir = os.path.join(frames_dir, tag)
+    for f in ([count // 2] if stills_only else range(count)):
+        act(start + f / FPS)
+        aim(cam, c, f / FPS)
+        scene.frame_set(frame_no + f + 1)
+        scene.render.filepath = os.path.join(shot_dir, f"{f:04d}.png")
+        bpy.ops.render.render(write_still=True)
+    still = os.path.join(out_dir, tag + ".png")
+    shutil.copy(os.path.join(shot_dir, f"{count // 2:04d}.png"), still)  # the still is the shot's middle frame
+    stills.append(still)
+    if not stills_only:
+        clip = os.path.join(out_dir, tag + ".mp4")
+        if ffmpeg("-framerate", str(FPS), "-i", os.path.join(shot_dir, "%04d.png"), "-c:v", "libx264",
+                  "-pix_fmt", "yuv420p", "-crf", "20", clip):
+            clips.append(clip)
+    start += seconds
+    frame_no += count
+
+if "--save-blend" in argv:  # the set as it stands on the last frame; large when a rigged stand-in is imported
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out_dir, "scene.blend"))
 
-# contact sheet: every still in one row
+if len(clips) > 1:
+    listing = os.path.join(frames_dir, "cut.txt")
+    with open(listing, "w") as fh:
+        fh.writelines(f"file '{os.path.abspath(p)}'\n" for p in clips)
+    ffmpeg("-f", "concat", "-safe", "0", "-i", listing, "-c", "copy", os.path.join(out_dir, "cut.mp4"))
 if len(stills) > 1:
-    cmd = ["ffmpeg", "-y", "-loglevel", "error"]
+    args = []
     for s in stills:
-        cmd += ["-i", s]
-    cmd += ["-filter_complex", f"hstack=inputs={len(stills)}", os.path.join(out_dir, "sheet.png")]
-    try:
-        subprocess.run(cmd, check=True)
-    except Exception as e:
-        print("previz: no contact sheet:", e)
+        args += ["-i", s]
+    ffmpeg(*args, "-filter_complex", f"hstack=inputs={len(stills)}", os.path.join(out_dir, "sheet.png"))
+if "--keep-frames" not in argv:
+    shutil.rmtree(frames_dir, ignore_errors=True)
 print("previz: done", out_dir)

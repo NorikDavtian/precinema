@@ -3,34 +3,34 @@
 A scene is one JSON file. Units are meters, z is up, angles are degrees, times are seconds
 on the cut's clock. Colors are `[r, g, b, a]` from 0 to 1.
 
-The **Viewer** column says what the live viewer plays. The **Blender** column says what
-`blender/previz.py` renders today. The renderer is behind the viewer (issue #2).
+The live viewer and `blender/previz.py` both play everything on this page, with three
+exceptions, marked below: name tags are viewer-only, the title is viewer-only, and the two tools
+find a rigged stand-in in different places.
 
 ## Top level
 
-| Key | Meaning | Viewer | Blender |
-|---|---|---|---|
-| `film`, `scene` | Shown in the title bar | yes | no |
-| `render` | `{width, height, fps, background}` | fps, background | yes |
-| `objects` | Everything on the set | yes | partly |
-| `cameras` | The cameras | yes | yes |
-| `cut` | `[{camera, seconds}]`: the shots in order. Without it, every camera plays once | yes | no |
+| Key | Meaning |
+| --- | --- |
+| `film`, `scene` | Shown in the viewer's title bar |
+| `render` | `{width, height, fps, background}` |
+| `objects` | Everything on the set |
+| `cameras` | The cameras |
+| `cut` | `[{camera, seconds}]`: the shots in order. Without it, every camera plays once |
 
 ## Objects
 
 Every object has `kind`, a `name`, and may have `show: [from, to]` (`to` may be `null`)
-to exist only for part of the scene, with `fade` seconds to fade in. `show` and `fade`
-are viewer-only.
+to exist only for part of the scene, with `fade` seconds to fade in.
 
 ### `box`
 
-| Key | Meaning | Viewer | Blender |
-|---|---|---|---|
-| `pos`, `size`, `color` | Center, full size, color | yes | yes |
-| `rot` | `[x, y, z]` rotation | yes | yes |
-| `array` | `{count, step}`: repeat the box along a step | yes | yes |
-| `keys` | `[{t, pos, rot}]`: move and turn over time | yes | no |
-| `pivot` | A point the box hinges on; `keys` then only need `rot` | yes | no |
+| Key | Meaning |
+| --- | --- |
+| `pos`, `size`, `color` | Center, full size, color |
+| `rot` | `[x, y, z]` rotation |
+| `array` | `{count, step}`: repeat the box along a step |
+| `keys` | `[{t, pos, rot}]`: move and turn over time |
+| `pivot` | A point the box hinges on; `keys` then only need `rot` |
 
 ### `beam`
 
@@ -39,18 +39,18 @@ Both the viewer and Blender draw it.
 
 ### `figure`
 
-| Key | Meaning | Viewer | Blender |
-|---|---|---|---|
-| `pos`, `facing`, `height`, `color` | Feet position, heading (0 faces +y), height, clothing | yes | yes |
-| `pose` | `stand` or `sit` | yes | yes |
-| `build` | `slim`, `heavy`, or leave out | yes | no |
-| `hair` | `short`, `long`, `bun` | yes | no |
-| `hat` | `cap`, `brim` | yes | no |
-| `coat` | `true` for a long coat | yes | no |
-| `skin`, `hair_color` | `[r, g, b]` | yes | no |
-| `label` | Name tag text; `false` hides it. Defaults to `name` | yes | no |
-| `path` | `[{t, pos, facing, pose, lean, arm}]`: walk between keys | yes | no |
-| `glb` | A rigged model to use in place of the figure | `viewer/standin.glb` | the file at that path |
+| Key | Meaning |
+| --- | --- |
+| `pos`, `facing`, `height`, `color` | Feet position, heading (0 faces +y), height, clothing |
+| `pose` | `stand` or `sit` |
+| `build` | `slim`, `heavy`, or leave out |
+| `hair` | `short`, `long`, `bun` |
+| `hat` | `cap`, `brim` |
+| `coat` | `true` for a long coat |
+| `skin`, `hair_color` | `[r, g, b]` |
+| `label` | Name tag text in the viewer's free orbit; `false` hides it. Defaults to `name` |
+| `path` | `[{t, pos, facing, pose, lean, arm}]`: walk between keys |
+| `glb` | A rigged model to use in place of a standing figure. The viewer loads `viewer/standin.glb`; Blender loads the file at this path and holds its first pose |
 
 On a path, a figure turns to face where it walks unless the key sets `facing`. `pose: "sit"`
 on a key seats it from that key on. `lean` bends it forward at the hips and `arm` raises the

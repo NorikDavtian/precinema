@@ -191,7 +191,7 @@ function act(T){ // who is visible and where everyone stands at scene time T
       w.node.position.copy(A.clone().lerp(B,u));moving=u>0&&u<1&&A.distanceTo(B)>.01;
       const f=moving&&a.facing==null?Math.atan2(-(B.x-A.x),-(B.z-A.z)):rad(a.facing!=null?a.facing:(w.o.facing||0));w.node.rotation.y=f;if(w.sit){const down=a.pose==="sit";w.sit.visible=down;w.body.visible=!down}}
     else moving=!!w.mixer;
-    if(w.limbs){const v=moving?Math.sin(dist/1.4*Math.PI*2):0;   // a stride every 1.4 m
+    if(w.limbs&&w.o.pose!=="sit"){const v=moving?Math.sin(dist/1.4*Math.PI*2):0;   // a stride every 1.4 m
       w.limbs.legs.forEach((l,i)=>{const q=i?-v:v;l.a.rotation.x=q*.55;l.j.rotation.x=-Math.max(0,-q)*.8});
       w.limbs.arms.forEach((l,i)=>{const q=i?v:-v;l.a.rotation.x=q*.45;l.j.rotation.x=moving?.3:.08});
       w.limbs.up.rotation.x=-rad(lean);if(arm){w.limbs.arms[1].a.rotation.x=rad(arm);w.limbs.arms[1].j.rotation.x=.1}}

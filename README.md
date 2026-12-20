@@ -1,10 +1,10 @@
-# Previz
+# Precinema
 
 **Block a scene in the time it takes to describe it. Watch it in 3D before a single frame is paid for.**
 
 ![The cinema hall in free orbit: every camera drawn as a wire frame, with a monitor showing what the cut sees](docs/img/hero.png)
 
-Previz turns one small JSON file into a staged, moving, cut-together scene: a set, people who
+Precinema turns one small JSON file into a staged, moving, cut-together scene: a set, people who
 walk and sit, a beam of light, and cameras with real lenses. You watch it live in the browser,
 orbit the set, try a longer lens, trim a shot, and copy the result straight back into the file.
 
@@ -18,7 +18,7 @@ No video is rendered to look at it. Nothing is paid for. Change a number and rel
 ## Thirty seconds to a scene
 
 ```bash
-git clone git@github.com:NorikDavtian/previz.git && cd previz
+git clone git@github.com:NorikDavtian/precinema.git && cd precinema
 python3 -m http.server 8792 --bind 127.0.0.1
 ```
 
@@ -82,18 +82,19 @@ Drop a scene file on the picture to open it, or pass `?scene=path/to/scene.json`
 
 ## Stills and clips, when you need files
 
-`blender/previz.py` renders a scene with the Blender you already have, with no window open:
-one still and one clip per camera, plus a contact sheet.
+`blender/previz.py` renders the same scene with the Blender you already have, with no window
+open. For each shot of the cut it writes a still and a clip, then joins the clips into `cut.mp4`
+and the stills into a contact sheet.
 
 ```bash
-blender -b -P blender/previz.py -- examples/hall/scene_v1.json out
+blender -b -P blender/previz.py -- examples/hall/scene_v3.json out
 ```
 
-It needs Blender 4.x and `ffmpeg` on the path. Add `--stills-only` to skip the clips.
+It needs Blender 4.x and `ffmpeg` on the path. Add `--stills-only` for one frame per shot.
 
-The renderer is behind the viewer. It draws boxes, the beam, block figures and moving cameras;
-it does not yet play paths, timed appearance, hinged props, shaped figures or the cut list.
-`scene_v1.json` uses only what it can render.
+The renderer plays what the viewer plays: paths, leaning, reaching and sitting, objects that
+appear and fade in, hinged props, shaped figures and the cut list. It leaves out name tags, and
+a rigged stand-in holds its first pose.
 
 ## What is in here
 
@@ -103,7 +104,7 @@ it does not yet play paths, timed appearance, hinged props, shaped figures or th
 | `blender/previz.py` | The headless Blender renderer |
 | `docs/scene-format.md` | The scene format, and what each tool supports |
 | `examples/hall/scene_v3.json` | The cinema hall: five shots, a folding seat, an arriving audience |
-| `examples/hall/scene_v1.json` | The first static version, renderable in Blender |
+| `examples/hall/scene_v1.json` | The first static version: three cameras, nothing moves |
 | `examples/hall/make_scene_v1.py` | The script that wrote version 1 |
 
 ## A rigged stand-in

@@ -34,7 +34,7 @@ There is nothing to install and nothing to build: the viewer is one HTML file.
   it travels. The one shooting now is orange, and a monitor in the corner shows what it sees. Click a
   camera to go to its shot.
 - **Play a whole film.** A film file joins many scenes into one or more cuts, with captions, so two
-  endings can be compared.
+  endings can be compared, and music tied to its shots.
 - **Try a lens.** Step from 14 to 135 mm and see the frame change.
 - **Retime the cut.** Pick a shot in the bar, make it shorter or longer, copy the cut list.
 - **Find a new angle.** Fly to it in free orbit and copy the view as a camera.

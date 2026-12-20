@@ -104,8 +104,9 @@ aside{flex:0 0 420px;display:flex;flex-direction:column;gap:14px;position:sticky
 #cap{position:absolute;left:8%;right:8%;bottom:15%;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:3}
 #who{font:400 12px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.72);text-shadow:0 1px 6px rgba(0,0,0,.8)}
 #line{font:400 24px/1.35 var(--sans);color:#fff;text-align:center;background:rgba(0,0,0,.62);border-radius:6px;padding:6px 16px;text-shadow:0 1px 4px rgba(0,0,0,.6)}
+#chrome #snd[aria-pressed="false"]:not(.ask){color:#85858a;text-decoration:line-through}
 #chrome #cc{background:transparent;color:#85858a}#chrome #cc[aria-pressed="true"]{color:#fff}#cc span{font:600 11px/1.15 var(--mono);border:1.4px solid currentColor;border-radius:4px;padding:1px 4px}
-@media(max-width:700px){header{padding:10px 14px}.page{padding:14px 14px 32px}#cut{gap:1px}#cut button{padding:0;font-size:0}.th{flex-basis:128px;width:128px}.rr .deck{width:104px}.rr .deck+.deck{width:114px}#line{font-size:14px;padding:3px 10px}#who{font-size:9px}#cap{bottom:24%;gap:3px}}
+@media(max-width:700px){#snd span{display:none}#chrome .row button{padding:0 7px}header{padding:10px 14px}.page{padding:14px 14px 32px}#cut{gap:1px}#cut button{padding:0;font-size:0}.th{flex-basis:128px;width:128px}.rr .deck{width:104px}.rr .deck+.deck{width:114px}#line{font-size:14px;padding:3px 10px}#who{font-size:9px}#cap{bottom:24%;gap:3px}}
 </style>
 </head>
 <body>
@@ -125,7 +126,7 @@ aside{flex:0 0 420px;display:flex;flex-direction:column;gap:14px;position:sticky
 <button id="back" type="button" aria-label="Back one frame">‹</button>
 <button id="fwd" type="button" aria-label="Forward one frame">›</button>
 <span id="tc">0:00.0 / 0:00.0</span><span class="grow"></span>
-<button id="cc" type="button" aria-pressed="true" aria-label="Captions" hidden><span>CC</span></button><button id="speed" type="button" aria-label="Playback speed">1×</button>
+<button id="cc" type="button" aria-pressed="true" aria-label="Captions" hidden><span>CC</span></button><button id="snd" type="button" aria-pressed="true" hidden>♪</button><button id="speed" type="button" aria-label="Playback speed">1×</button>
 <button id="full" type="button" aria-label="Full screen" title="Full screen">⤢</button>
 </div></div></div>
 <div class="row" id="cuts" role="group" aria-label="Cuts"></div>
@@ -140,7 +141,7 @@ aside{flex:0 0 420px;display:flex;flex-direction:column;gap:14px;position:sticky
 <div class="row" id="cutrow"><span class="lb">Selected shot</span><button id="segDown" type="button">Shorter</button><span id="segLen">–</span><button id="segUp" type="button">Longer</button></div>
 <div id="cut" role="group" aria-label="Shots in the cut"></div>
 <div id="out" aria-live="polite"></div>
-<div class="hint">Space plays. Comma and period step a frame. 0 is the cut, 1 to 9 look through a camera, F shows every camera in the 3D set with a monitor of the cut; drag to orbit, click a camera to go to its shot. Pick a shot in the rail to jump to it and change its length; the eye on a row looks through that camera alone. [ and ] change the lens. G shows guides, N shows names, L switches the work light in a lit scene. Drop a scene file on the picture to open it.</div>
+<div class="hint">Space plays. Comma and period step a frame. 0 is the cut, 1 to 9 look through a camera, F shows every camera in the 3D set with a monitor of the cut; drag to orbit, click a camera to go to its shot. Pick a shot in the rail to jump to it and change its length; the eye on a row looks through that camera alone. [ and ] change the lens. G shows guides, N shows names, L switches the work light in a lit scene, M mutes a film's music. Drop a scene file on the picture to open it.</div>
 </div>
 <aside aria-label="Shots">
 <div class="rhead"><span class="lb" id="count">Shots</span><span class="grow"></span><div class="row" id="views" role="group" aria-label="View"></div></div>
@@ -255,13 +256,13 @@ function showRig(k){if(!rig)return;rig.visible=view==="free";if(!rig.visible)ret
     const far=free.position.distanceTo(b.position),sz=Math.min(Math.max(far/16,.3),1.5)*(on?1.5:.8);b.scale.setScalar(sz);
     b.children.forEach(m=>{if(m.isMesh){m.material.color.setHex(on?0xff7a59:0x8f7ab5);m.material.transparent=false}});u.num.visible=namesOn;u.num.material.opacity=on?1:.75;
     if(u.line){u.line.material.color.setHex(on?0xff7a59:0xc0a6e8);u.line.material.opacity=on?1:.22}const h=helpers[i];h.visible=!!on;if(on){const e=h.camera;e.position.copy(c.position);e.quaternion.copy(c.quaternion);e.fov=c.fov;e.updateProjectionMatrix();e.updateMatrixWorld()}})}
-function openFilm(f,base){frameShape(f.aspect);film={...f,base:base||"",json:{},wait:{},cur:null};worlds.clear();return playCut(Object.keys(f.cuts)[0])}
+function openFilm(f,base){frameShape(f.aspect);loadMusic(f.music,base||"");film={...f,base:base||"",json:{},wait:{},cur:null};worlds.clear();return playCut(Object.keys(f.cuts)[0])}
 async function playCut(name,at){const d=film.cuts[name];cutName=name;const s0=await getShot(d.shots[0]);
   if(rig&&scene)scene.remove(rig);set({...s0,cameras:d.shots.map(id=>({...film.shots[id].camera,name:id,tag:id.replace(/^0/,""),title:film.shots[id].title,note:film.shots[id].note})),cut:d.shots.map(id=>({camera:id,seconds:film.shots[id].seconds}))});
   helpers.forEach(h=>rig.add(h));worlds.set(d.shots[0],keep());film.cur=d.shots[0];$("title").textContent=film.title;free.position.copy(V([17,-21,17]));orbit.target.copy(V([0,-4.5,1.5]));orbit.update();
   document.querySelectorAll("#cuts button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.k===name));t=at||0;setView(at==null&&!build.seen?"free":view);build.seen=1;
   d.shots.forEach((id,j)=>setTimeout(()=>getShot(id),300+j*150))}
-function build(s,base){if(s.cuts&&s.shots){const b=$("cuts");b.textContent="";Object.keys(s.cuts).forEach(k=>{const e=document.createElement("button");e.type="button";e.dataset.k=k;e.textContent=s.cuts[k].title;e.onclick=()=>playCut(k,0);b.append(e)});return openFilm(s,base)}film=null;$("cuts").textContent="";frameShape((s.render||{}).aspect);set(s)}
+function build(s,base){if(s.cuts&&s.shots){const b=$("cuts");b.textContent="";Object.keys(s.cuts).forEach(k=>{const e=document.createElement("button");e.type="button";e.dataset.k=k;e.textContent=s.cuts[k].title;e.onclick=()=>playCut(k,0);b.append(e)});return openFilm(s,base)}film=null;loadMusic();$("cuts").textContent="";frameShape((s.render||{}).aspect);set(s)}
 function set(s){const inner=film&&!s.cut0&&s.cameras.length===1&&cams.length>1;spec=s;scene=new THREE.Scene();lamps=[];open3d=[];timed=[];keyed=[];walkers=[];tags=[];if(!inner){cams=[];helpers=[];sel=0}fps=(s.render&&s.render.fps)||12;$("out").textContent="";
   const bg=(s.render&&s.render.background)||[.015,.014,.018];scene.background=new THREE.Color(bg[0],bg[1],bg[2]).multiplyScalar(s.lights?1:2.2);
   work=new THREE.HemisphereLight(0xffffff,0x33333a,.75);scene.add(work);const d=new THREE.DirectionalLight(0xffffff,.55);d.position.set(6,14,9);work.add(d);
@@ -384,6 +385,7 @@ if(playing){t+=dt*SPEEDS[speed];if(t>=span())t=0}
   const k=Math.max(0,segs.findIndex(s=>T<s.start+s.len)),cutCam=cams[segs[k]?segs[k].i:0];
   if(film){const id=cams[segs[k].i].userData.name;if(!world(id)){if(playing)t-=dt*SPEEDS[speed];t=Math.max(t,0);$("msg").textContent="Building shot "+(cams[segs[k].i].userData.tag)+"…"}else if($("msg").textContent.startsWith("Building"))$("msg").textContent="";
     if(film.cur===id){act(T-segs[k].start);const nx=segs[k+1];if(nx&&nx.start-T<2.5){const n=cams[nx.i].userData.name;if(!worlds.has(n))world(n)}}}else act(T);
+  music(T,playing&&!document.hidden&&(!film||film.cur===cams[segs[k].i].userData.name));
   poseAll(T,k);
   let cam=free;if(view==="cut")cam=cutCam;else if(one())cam=one();showRig(k);if(view==="free")helpers.forEach(h=>h.visible&&h.update());
   captions(film&&view!=="free"?film.shots[cams[segs[k].i].userData.name]:null,T-(segs[k]?segs[k].start:0));
@@ -405,6 +407,24 @@ if(playing){t+=dt*SPEEDS[speed];if(t>=span())t=0}
   requestAnimationFrame(frame)}
 
 function captions(s,at){const c=ccOn&&s&&(s.captions||[]).find(c=>at>=c.at&&at<c.at+c.len);$("cap").hidden=!c;if(c&&$("line").textContent!==c.line){$("who").textContent=c.who;$("line").textContent=c.line}$("cc").hidden=!film}
+// Music: each cue starts on a shot, so it follows the shot into every cut and through retiming. Web Audio, because a cut has to land on the frame.
+let ac=null,cues=[],soundOn=true,live=false;
+function loadMusic(list,base){cues.forEach(hush);cues=[];$("snd").hidden=!(list&&list.length);if($("snd").hidden)return;
+  ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  cues=list.map(q=>{const c={...q,buf:null,node:null};fetch(base+q.src).then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()}).then(b=>ac.decodeAudioData(b)).then(b=>c.buf=b).catch(e=>console.warn("Music did not load: "+q.src,e));return c});soundLabel()}
+function hush(c){if(!c.node)return;const{src,gain}=c.node,n=ac.currentTime;c.node=null;gain.gain.setValueAtTime(1,n);gain.gain.linearRampToValueAtTime(0,n+.03);src.stop(n+.04)}   // 30 ms, so a hard stop does not click
+const shotStart=id=>{const s=segs.find(s=>cams[s.i].userData.name===id);return s?s.start:null};
+function music(T,run){cues.forEach(c=>{const a=shotStart(c.shot),from=a==null?null:a+(c.at||0);let to=from+(c.buf?c.buf.duration:0);
+    Object.entries(c.stop||{}).forEach(([id,s])=>{const b=shotStart(id);if(b!=null)to=Math.min(to,b+s)});
+    if(!(run&&soundOn&&speed===0&&c.buf&&ac.state==="running"&&from!=null&&T>=from&&T<to))return hush(c);
+    if(c.node&&Math.abs(T-from-(ac.currentTime-c.node.zero))<.15)return;   // in step; after a seek or a stall, start again at the right place
+    hush(c);const src=ac.createBufferSource(),gain=ac.createGain(),n=ac.currentTime;src.buffer=c.buf;src.connect(gain).connect(ac.destination);
+    gain.gain.setValueAtTime(0,n);gain.gain.linearRampToValueAtTime(1,n+.02);src.start(n,T-from);c.node={src,gain,zero:n-(T-from)}})}
+function soundLabel(){const b=$("snd");b.innerHTML=live?"♪":"♪<span> Turn on sound</span>";b.classList.toggle("ask",!live);b.setAttribute("aria-pressed",live&&soundOn);b.setAttribute("aria-label",!live?"Turn on sound":soundOn?"Mute":"Sound on");b.title=speed?"Music plays at normal speed only":"Sound (M)"}
+// browsers keep a page silent until the first click or key, so that one only wakes the sound
+function wake(e){if(live||!ac||(e.type==="keydown"&&(e.key==="Escape"||e.metaKey||e.ctrlKey||e.altKey)))return;const own=e.target.closest&&e.target.closest("#snd")||/^m$/i.test(e.key||"");live=true;ac.resume();soundLabel();if(own)e.stopPropagation()}
+addEventListener("click",wake,true);addEventListener("keydown",wake,true);
+const toggleSound=()=>{soundOn=!soundOn;soundLabel()};$("snd").onclick=toggleSound;
 $("cc").onclick=()=>{ccOn=!ccOn;$("cc").setAttribute("aria-pressed",ccOn)};
 {let dn=null;const ray=new THREE.Raycaster();renderer.domElement.addEventListener("pointerdown",e=>{dn=[e.clientX,e.clientY]});
  renderer.domElement.addEventListener("pointerup",e=>{if(view!=="free"||!rig||!dn||Math.hypot(e.clientX-dn[0],e.clientY-dn[1])>5)return;const b=renderer.domElement.getBoundingClientRect();
@@ -422,7 +442,7 @@ function copyCam(){let j;if(view==="free")j={name:"new_camera",lens:35,pos:U(fre
   try{navigator.clipboard.writeText(txt).then(()=>$("msg").textContent="Copied. Paste it into the scene file's cameras.",()=>$("msg").textContent="Select the text below and copy it.")}catch(e){$("msg").textContent="Select the text below and copy it."}}
 $("play").onclick=()=>{playing=!playing;$("play").textContent=playing?"Pause":"Play"};
 $("back").onclick=()=>step(-1);$("fwd").onclick=()=>step(1);
-$("speed").onclick=()=>{speed=(speed+1)%SPEEDS.length;$("speed").textContent=SPEEDS[speed]+"×"};
+$("speed").onclick=()=>{speed=(speed+1)%SPEEDS.length;$("speed").textContent=SPEEDS[speed]+"×";soundLabel()};
 $("lensDown").onclick=()=>lens(-1);$("lensUp").onclick=()=>lens(1);$("copy").onclick=copyCam;
 const retimeSel=d=>{const sg=segs[sel];if(!sg)return;sg.len=Math.max(.5,+(sg.len+d).toFixed(1));retime();paint()};
 $("segDown").onclick=()=>retimeSel(-.5);$("segUp").onclick=()=>retimeSel(.5);
@@ -432,7 +452,7 @@ $("work").onclick=()=>{work.visible=!work.visible;$("work").setAttribute("aria-p
 $("names").onclick=()=>{namesOn=!namesOn;$("names").setAttribute("aria-pressed",namesOn)};
 $("grid").onclick=()=>{const on=$("grid").getAttribute("aria-pressed")!=="true";$("grid").setAttribute("aria-pressed",on);$("guides").style.display=on?"block":"none"};
 $("scrub").oninput=e=>{t=e.target.value/1000*span()};$("scrub").onchange=e=>e.target.blur();
-addEventListener("keydown",e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;const k=e.key.toLowerCase();
+addEventListener("keydown",e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;const k=e.key.toLowerCase();if(k==="m"&&cues.length){toggleSound();return}
   if(e.code==="Space"){e.preventDefault();$("play").click()}else if(k==="0")setView("cut");else if(k==="f")setView("free");else if(k==="l"&&!$("work").disabled)$("work").click();else if(k==="g")$("grid").click();else if(k==="n")$("names").click();
   else if(k===",")step(-1);else if(k===".")step(1);else if(k==="[")lens(-1);else if(k==="]")lens(1);
   else if(/^[1-9]$/.test(k)&&cams[+k-1])setView(String(+k-1))});

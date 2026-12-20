@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Previz viewer</title>
+<meta name="claude:search" content="A live 3D previz viewer for Cnemai films. It plays a low-poly scene written as data: a cinema hall with seats, a projector beam, figures that walk and appear over time, and cameras with real lenses. Watch the cut, look through one camera and try other lenses, or orbit freely with a monitor showing what the cut sees; scrub, step by frame, copy a camera's numbers back to the scene file, or open another scene file. Cinema-black page with bone type and a violet accent.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Manrope:wght@400;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Cnemai chrome: cinema black, bone controls, violet for what is live. One screen: top bar, a 16:9 stage, a transport. */
+:root{color-scheme:dark;--bg:#0a0a0b;--panel:#111113;--ink:#ededee;--soft:#85858a;--bone:#cacacb;--violet:#c0a6e8;--line:rgba(255,255,255,.1);--serif:"Instrument Serif",Georgia,serif;--sans:"Manrope",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,Menlo,monospace}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 var(--sans);display:flex;flex-direction:column;overflow:hidden}
+header{display:flex;align-items:baseline;gap:14px;padding:10px 16px;border-bottom:1px solid var(--line);flex:none;flex-wrap:wrap}
+header b{font:400 24px var(--serif)}
+.lb{font:500 11px var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--soft)}
+.grow{flex:1}
+button,.file{font:600 13px var(--sans);color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:7px;padding:6px 12px;cursor:pointer;white-space:nowrap}
+button:hover,.file:hover{border-color:var(--bone)}
+button[aria-pressed="true"]{background:var(--bone);color:#101012;border-color:var(--bone)}
+button:disabled{opacity:.35;cursor:default;border-color:var(--line)}
+button:focus-visible,.file:focus-within,input:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+main{flex:1;min-height:0;display:grid;place-items:center;padding:12px 16px;container-type:size;background:radial-gradient(900px 500px at 80% -10%,rgba(255,255,255,.04),transparent 60%)}
+#stage{position:relative;aspect-ratio:16/9;width:min(100cqw,100cqh*16/9);border:1px solid rgba(255,255,255,.16);border-radius:7px;overflow:hidden;background:#040405}
+#stage.drop{border-color:var(--violet)}
+#stage canvas{display:block;width:100%;height:100%}
+.stamp{position:absolute;left:10px;font:400 12px var(--mono);color:var(--ink);background:rgba(0,0,0,.5);padding:2px 7px;border-radius:4px;pointer-events:none}
+#st1{top:10px}#st2{bottom:10px}
+#msg{right:10px;top:10px;left:auto;color:var(--violet)}
+#mon{right:calc(2% + 4px);bottom:calc(2% + 30% + 6px);left:auto;display:none}
+#guides{position:absolute;inset:0;pointer-events:none;display:none;background:
+ linear-gradient(to right,transparent calc(33.33% - .5px),rgba(255,255,255,.28) 0,rgba(255,255,255,.28) calc(33.33% + .5px),transparent 0,transparent calc(66.66% - .5px),rgba(255,255,255,.28) 0,rgba(255,255,255,.28) calc(66.66% + .5px),transparent 0),
+ linear-gradient(to bottom,transparent calc(33.33% - .5px),rgba(255,255,255,.28) 0,rgba(255,255,255,.28) calc(33.33% + .5px),transparent 0,transparent calc(66.66% - .5px),rgba(255,255,255,.28) 0,rgba(255,255,255,.28) calc(66.66% + .5px),transparent 0)}
+#guides::after{content:"";position:absolute;inset:5%;border:1px dashed rgba(192,166,232,.5)}
+footer{flex:none;border-top:1px solid var(--line);padding:10px 16px 12px;display:grid;gap:9px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#scrub{flex:1;min-width:140px;accent-color:var(--bone)}
+#tc{font:400 13px var(--mono);font-variant-numeric:tabular-nums;min-width:8.5em;text-align:right}
+#cut{display:flex;gap:2px}
+#cut button{padding:3px 6px;font:500 11px var(--mono);border-radius:4px;background:#1c1b20;border-color:transparent;color:var(--soft);overflow:hidden;text-overflow:ellipsis}
+#cut button.on{background:var(--violet);color:#101012}
+#cut button.sel{border-color:var(--bone)}
+#lens{font:400 13px var(--mono);min-width:4.5em;text-align:center}
+#out{font:400 12px var(--mono);color:var(--violet);background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:8px 10px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:5.5em;overflow:auto;user-select:all}
+#out:empty{display:none}
+.hint{color:var(--soft);font-size:12px}
+</style>
+</head>
+<body>
+<header>
+<b>Cnemai</b><span class="lb" id="title">Previz viewer</span><span class="grow"></span>
+<label class="file">Open a scene file<input type="file" id="file" accept=".json,application/json"></label>
+</header>
+<main><div id="stage"><div id="guides"></div><div class="stamp" id="st1"></div><div class="stamp" id="st2"></div><div class="stamp" id="msg"></div><div class="stamp" id="mon"></div></div></main>
+<footer>
+<div class="row" id="views" role="group" aria-label="View"></div>
+<div id="cut" role="group" aria-label="Shots in the cut"></div>
+<div class="row">
+<button id="play" type="button">Pause</button>
+<button id="back" type="button" aria-label="Back one frame">‹ Frame</button>
+<button id="fwd" type="button" aria-label="Forward one frame">Frame ›</button>
+<input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Time">
+<span id="tc">0:00.0 / 0:00.0</span>
+<button id="speed" type="button" aria-label="Playback speed">1×</button>
+</div>
+<div class="row">
+<span class="lb">Lens</span><button id="lensDown" type="button" aria-label="Wider lens">Wider</button><span id="lens">–</span><button id="lensUp" type="button" aria-label="Longer lens">Longer</button>
+<button id="grid" type="button" aria-pressed="false">Frame guides</button>
+<button id="names" type="button" aria-pressed="true">Names in free orbit</button>
+<span class="grow"></span>
+<button id="copy" type="button">Copy this camera</button>
+</div>
+<div class="row" id="cutrow"><span class="lb">Selected shot</span><button id="segDown" type="button">Shorter</button><span id="segLen" style="font:400 13px var(--mono);min-width:4.5em;text-align:center">–</span><button id="segUp" type="button">Longer</button><span class="grow"></span><button id="copyCut" type="button">Copy the cut</button></div>
+<div id="out" aria-live="polite"></div>
+<div class="hint">Space plays. Comma and period step a frame. 0 is the cut, 1 to 9 look through a camera, F orbits freely with a monitor of the cut. Pick a shot in the bar to jump to it and change its length. [ and ] change the lens. G shows guides, N shows names. Drop a scene file on the picture to open it.</div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script>
+// Scene files are in meters with z up (Blender); three.js is y up. (x,y,z) -> (x,z,-y), and back.
+const V=a=>new THREE.Vector3(a[0],a[2],-a[1]),U=v=>[v.x,-v.z,v.y].map(n=>+n.toFixed(2));
+const $=id=>document.getElementById(id),rad=THREE.MathUtils.degToRad;
+const stage=$("stage"),ASPECT=16/9,SENSOR=36,LENSES=[14,18,24,35,50,85,135],SPEEDS=[1,.5,.25];
+const fov=mm=>2*THREE.MathUtils.radToDeg(Math.atan(SENSOR/ASPECT/2/mm));
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+stage.prepend(renderer.domElement);
+const free=new THREE.PerspectiveCamera(fov(35),ASPECT,.1,500);
+const orbit=new THREE.OrbitControls(free,renderer.domElement);
+let scene,spec,cams=[],helpers=[],timed=[],keyed=[],walkers=[],tags=[],namesOn=true,segs=[],sel=0,total=1,fps=12,view="cut",t=0,playing=true,speed=0,last=performance.now();
+
+const mat=(c,flat)=>{c=c||[.5,.5,.52,1];const a=c[3]==null?1:c[3];
+  const m=new (flat?THREE.MeshBasicMaterial:THREE.MeshLambertMaterial)({color:new THREE.Color(c[0],c[1],c[2]),transparent:a<1,opacity:a,depthWrite:a>=1});
+  if(flat)m.side=THREE.DoubleSide;return m};
+const turn=(m,r)=>m.rotation.set(rad(r[0]),rad(r[2]),-rad(r[1]));
+function box(pos,size,color,rot){const m=new THREE.Mesh(new THREE.BoxGeometry(size[0],size[2],size[1]),mat(color));m.position.copy(V(pos));if(rot)turn(m,rot);return m}
+// A figure is a jointed low-poly person: build, hair, hat, coat and color tell one from another.
+function tag(text,y){const c=document.createElement("canvas");c.width=320;c.height=64;const x=c.getContext("2d");
+  x.fillStyle="rgba(10,10,11,.72)";x.fillRect(0,8,320,48);x.fillStyle="#ededee";x.font="500 26px JetBrains Mono,monospace";x.textAlign="center";x.textBaseline="middle";x.fillText(text,160,33,300);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false,transparent:true}));sp.scale.set(1.1,.22,1);sp.position.y=y;sp.renderOrder=5;tags.push(sp);return sp}
+function mannequin(o){const k=(o.height||1.75)/1.75,b={slim:.85,heavy:1.28}[o.build]||1,sit=o.pose==="sit",c=o.color||[.6,.6,.62,1],al=c[3]==null?1:c[3];
+  const sk=o.skin?[...o.skin,al]:c,dk=[c[0]*.5,c[1]*.5,c[2]*.5,al],hc=o.hair_color?[...o.hair_color,al]:[c[0]*.3,c[1]*.3,c[2]*.3,al];
+  const g=new THREE.Group(),root=new THREE.Group(),up=new THREE.Group();root.scale.setScalar(k);g.add(root);up.position.y=.9;root.add(up);   // up: everything above the hips, so a figure can lean
+  const P=(geo,col,x,y,z,par)=>{const m=new THREE.Mesh(geo,mat(col));m.material.flatShading=true;m.material.side=THREE.DoubleSide;m.position.set(x,y,z);(par||root).add(m);return m};
+  const cyl=(rt,rb,h,n,open)=>new THREE.CylinderGeometry(rt,rb,h,n||6,1,!!open),ico=(r,d)=>new THREE.IcosahedronGeometry(r,d||0),bx=(x,y,z)=>new THREE.BoxGeometry(x,y,z);
+  P(cyl(.2*b,.15*b,.52),c,0,.27,0,up).scale.z=.62;P(cyl(.15*b,.16*b,.16),dk,0,.9,0).scale.z=.62;
+  P(cyl(.05,.05,.08),sk,0,.57,0,up);P(ico(.115,1),sk,0,.72,0,up);P(bx(.04,.04,.05),sk,0,.71,-.115,up);
+  [-1,1].forEach(d=>P(bx(.028,.02,.02),hc,d*.042,.74,-.106,up));
+  const limb=(par,x,y,r,l1,l2,col,end)=>{const a=new THREE.Group();a.position.set(x,y,0);par.add(a);P(cyl(r,r*.85,l1),col,0,-l1/2,0,a);
+    const j=new THREE.Group();j.position.y=-l1;a.add(j);P(cyl(r*.85,r*.7,l2),col,0,-l2/2,0,j);end(j,l2);return{a,j}};
+  const legs=[-1,1].map(d=>limb(root,d*.09*b,.9,.075*b,.42,.42,dk,(j,l)=>P(bx(.09,.06,.22),hc,0,-l-.03,-.05,j)));
+  const arms=[-1,1].map(d=>limb(up,d*(.2*b+.05),.5,.05*b,.29,.27,c,(j,l)=>P(ico(.045),sk,0,-l-.03,0,j)));
+  if(o.hair){P(new THREE.SphereGeometry(.125,8,5,0,Math.PI*2,0,Math.PI*.5),hc,0,.73,.012,up);
+    if(o.hair==="long")P(bx(.21,.32,.08),hc,0,.6,.1,up);if(o.hair==="bun")P(ico(.06),hc,0,.83,.1,up)}
+  if(o.hat==="cap"){P(cyl(.125,.128,.05,8),hc,0,.83,0,up);P(bx(.17,.02,.12),hc,0,.81,-.16,up)}
+  if(o.hat==="brim"){P(cyl(.11,.12,.1,8),hc,0,.86,0,up);P(cyl(.23,.23,.015,10),hc,0,.81,0,up)}
+  if(o.coat&&!sit)P(cyl(.16*b,.25*b,.5,6,true),c,0,.68,0).scale.z=.7;
+  if(sit){root.position.y=-.43*k;legs.forEach(l=>{l.a.rotation.x=Math.PI/2;l.j.rotation.x=-Math.PI/2});arms.forEach(l=>{l.a.rotation.x=.45;l.j.rotation.x=.7})}
+  if(o.name&&o.label!==false)g.add(tag(o.label||o.name,(sit?1.5:1.98)*k));
+  g.userData.limbs={legs,arms,up};return g}
+function standIn(o,holder,w){ // the rigged model replaces the block figure once it has loaded
+  new THREE.GLTFLoader().load("standin.glb",g=>{const m=g.scene,b=new THREE.Box3().setFromObject(m),s=(o.height||1.75)/(b.max.y-b.min.y);
+    const c=o.color||[.9,.9,.9];m.traverse(n=>{if(!n.isMesh)return;if(!n.geometry.attributes.normal)n.geometry.computeVertexNormals();
+      n.material=new THREE.MeshLambertMaterial({color:new THREE.Color(c[0],c[1],c[2]),skinning:!!n.isSkinnedMesh})});
+    m.position.set(-(b.min.x+b.max.x)/2*s,-b.min.y*s,-(b.min.z+b.max.z)/2*s);m.scale.setScalar(s);
+    const about=new THREE.Group();about.rotation.y=Math.PI;about.add(m);holder.clear();holder.add(about);w.limbs=null;
+    if(g.animations.length){w.mixer=new THREE.AnimationMixer(m);w.mixer.clipAction(g.animations[0]).play();w.len=g.animations[0].duration}
+    $("msg").textContent=""},undefined,()=>{$("msg").textContent="Stand-in model not found: showing a block figure"})}
+
+function build(s){spec=s;scene=new THREE.Scene();cams=[];helpers=[];timed=[];keyed=[];walkers=[];tags=[];sel=0;fps=(s.render&&s.render.fps)||12;$("out").textContent="";
+  const bg=(s.render&&s.render.background)||[.015,.014,.018];scene.background=new THREE.Color(bg[0],bg[1],bg[2]).multiplyScalar(2.2);
+  scene.add(new THREE.HemisphereLight(0xffffff,0x33333a,.75));const d=new THREE.DirectionalLight(0xffffff,.55);d.position.set(6,14,9);scene.add(d);
+  (s.objects||[]).forEach(o=>{let node;
+    if(o.kind==="box"&&o.pivot){node=new THREE.Group();node.position.copy(V(o.pivot));node.add(box(o.pos.map((v,j)=>v-o.pivot[j]),o.size,o.color));if(o.rot)turn(node,o.rot);if(o.keys)keyed.push({m:node,o,hinge:1})}
+    else if(o.kind==="box"){node=new THREE.Group();const a=o.array||{count:1,step:[0,0,0]};for(let n=0;n<a.count;n++)node.add(box(o.pos.map((v,j)=>v+a.step[j]*n),o.size,o.color,o.rot));
+      if(o.keys)keyed.push({m:node.children[0],o})}
+    else if(o.kind==="beam"){const a=V(o.from),b=V(o.to),dir=b.clone().sub(a),len=dir.length();
+      node=new THREE.Mesh(new THREE.CylinderGeometry(o.r1||2,o.r0||.1,len,32,1,true),mat(o.color||[1,.95,.85,.15],true));
+      node.position.copy(a.add(b).multiplyScalar(.5));node.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());node.renderOrder=2}
+    else if(o.kind==="figure"){node=new THREE.Group();const body=new THREE.Group();body.add(mannequin(o));node.add(body);node.position.copy(V(o.pos));node.rotation.y=rad(o.facing||0);
+      const w={o,node,body};w.limbs=body.children[0].userData.limbs;walkers.push(w);
+      if((o.path||[]).some(k=>k.pose==="sit")){w.sit=mannequin({...o,pose:"sit"});w.sit.visible=false;node.add(w.sit)}
+      if(o.glb&&(o.pose||"stand")==="stand"){$("msg").textContent="Loading the stand-in…";standIn(o,body,w)}}
+    if(!node)return;scene.add(node);if(o.show)timed.push({node,show:o.show,fade:o.fade})});
+  // a wide free view of the whole set, measured before the camera wire frames are added
+  const bb=new THREE.Box3().setFromObject(scene),ctr=bb.getCenter(new THREE.Vector3()),r=bb.getSize(new THREE.Vector3()).length();
+  free.position.copy(ctr).add(new THREE.Vector3(r*.4,r*.35,-r*.45));orbit.target.copy(ctr);orbit.update();
+  (s.cameras||[]).forEach(c=>{const cam=new THREE.PerspectiveCamera(fov(c.lens||35),ASPECT,.1,Math.max(r*.5,12));
+    cam.userData={...c,lens:c.lens||35};cams.push(cam);const h=new THREE.CameraHelper(cam);h.visible=false;scene.add(h);helpers.push(h)});
+  // the cut: each camera for the length the scene file gives it (cut seconds, else its move, else 3 s)
+  segs=[];if(s.cut)s.cut.forEach(c=>{const i=cams.findIndex(k=>k.userData.name===c.camera);if(i>=0)segs.push({i,len:c.seconds})});
+  else cams.forEach((cam,i)=>{const c=cam.userData;segs.push({i,len:c.cut||(c.move&&c.move.seconds)||3})});retime();
+  $("title").textContent=[s.film,s.scene].filter(Boolean).join(" · ")||"Previz viewer";
+  const v=$("views");v.textContent="";const add=(k,l)=>{const bt=document.createElement("button");bt.type="button";bt.dataset.k=k;bt.textContent=l;bt.onclick=()=>setView(k);v.append(bt)};
+  add("cut","The cut");cams.forEach((c,i)=>add(String(i),c.userData.name.replace(/_/g," ")));add("free","Free orbit");
+  const cb=$("cut");cb.textContent="";segs.forEach((sg,j)=>{const e=document.createElement("button");e.type="button";e.onclick=()=>{sel=j;if(view!=="cut")setView("cut");t=sg.start+1e-3;paint()};cb.append(e)});paint();
+  setView("cut");if(!build.on){build.on=1;requestAnimationFrame(frame)}}
+
+const segOf=i=>segs.find(s=>s.i===i);
+function retime(){let at=0;segs.forEach(s=>{s.start=at;at+=s.len});total=at||1}
+function paint(){[...$("cut").children].forEach((e,j)=>{const sg=segs[j];e.style.flex=sg.len;e.textContent=cams[sg.i].userData.name.split("_")[0]+" "+sg.len+"s";e.classList.toggle("sel",j===sel)});$("segLen").textContent=segs[sel]?segs[sel].len+" s":"–"}
+function setView(k){view=k;t=0;document.querySelectorAll("#views button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.k===k));
+  orbit.enabled=k==="free";helpers.forEach(h=>h.visible=k==="free");
+  const one=k!=="cut"&&k!=="free";$("lensDown").disabled=$("lensUp").disabled=!one;$("copy").disabled=k==="cut";
+  $("copy").textContent=k==="free"?"Copy this view as a camera":"Copy this camera";$("mon").style.display=k==="free"?"block":"none"}
+const one=()=>view!=="cut"&&view!=="free"?cams[+view]:null;
+const win=()=>{const c=one(),sg=segOf(+view);return sg||{start:0,len:(c.userData.move&&c.userData.move.seconds)||3}};
+const span=()=>one()?win().len:total;
+const sceneTime=()=>one()?win().start+t:t;          // figures and timed objects run on the cut's clock
+function pose(cam,sec){const c=cam.userData,m=c.move;let u=m?Math.min(Math.max(sec/m.seconds,0),1):0;u=u*u*(3-2*u); // ease in and out, as Blender's keys do
+  const p=V(c.pos),l=V(c.look_at);if(m){p.lerp(V(m.pos||c.pos),u);l.lerp(V(m.look_at||c.look_at),u)}
+  cam.position.copy(p);cam.lookAt(l);cam.updateMatrixWorld()}
+function act(T){ // who is visible and where everyone stands at scene time T
+  timed.forEach(x=>{x.node.visible=T>=x.show[0]&&(x.show[1]==null||T<x.show[1]);
+    if(x.fade&&x.node.visible){const u=Math.min((T-x.show[0])/x.fade,1);   // arrive by fading in, never pop
+      x.node.traverse(m=>{if(!m.isMesh)return;if(m.userData.op==null)m.userData.op=m.material.opacity;m.material.transparent=true;m.material.opacity=m.userData.op*u})}});
+  keyed.forEach(({m,o,hinge})=>{const ks=o.keys;let i=0;while(i<ks.length-1&&T>=ks[i+1].t)i++;const a=ks[i],b=ks[Math.min(i+1,ks.length-1)];
+    let u=b.t>a.t?Math.min(Math.max((T-a.t)/(b.t-a.t),0),1):0;u=u*u*(3-2*u);const mix=(x,y)=>x.map((v,j)=>v+(y[j]-v)*u);
+    if(!hinge)m.position.copy(V(mix(a.pos||o.pos,b.pos||a.pos||o.pos)));turn(m,mix(a.rot||o.rot||[0,0,0],b.rot||a.rot||o.rot||[0,0,0]))});
+  walkers.forEach(w=>{const p=w.o.path;let moving=false,dist=0,lean=0,arm=0;
+    if(p&&p.length){let i=0;while(i<p.length-1&&T>=p[i+1].t)i++;const a=p[i],b=p[Math.min(i+1,p.length-1)];
+      const u=b.t>a.t?Math.min(Math.max((T-a.t)/(b.t-a.t),0),1):0,A=V(a.pos),B=V(b.pos);
+      lean=(a.lean||0)+((b.lean||0)-(a.lean||0))*u;arm=(a.arm||0)+((b.arm||0)-(a.arm||0))*u;
+      for(let j=0;j<i;j++)dist+=V(p[j].pos).distanceTo(V(p[j+1].pos));dist+=A.distanceTo(B)*u;
+      w.node.position.copy(A.clone().lerp(B,u));moving=u>0&&u<1&&A.distanceTo(B)>.01;
+      const f=moving&&a.facing==null?Math.atan2(-(B.x-A.x),-(B.z-A.z)):rad(a.facing!=null?a.facing:(w.o.facing||0));w.node.rotation.y=f;if(w.sit){const down=a.pose==="sit";w.sit.visible=down;w.body.visible=!down}}
+    else moving=!!w.mixer;
+    if(w.limbs){const v=moving?Math.sin(dist/1.4*Math.PI*2):0;   // a stride every 1.4 m
+      w.limbs.legs.forEach((l,i)=>{const q=i?-v:v;l.a.rotation.x=q*.55;l.j.rotation.x=-Math.max(0,-q)*.8});
+      w.limbs.arms.forEach((l,i)=>{const q=i?v:-v;l.a.rotation.x=q*.45;l.j.rotation.x=moving?.3:.08});
+      w.limbs.up.rotation.x=-rad(lean);if(arm){w.limbs.arms[1].a.rotation.x=rad(arm);w.limbs.arms[1].j.rotation.x=.1}}
+    if(w.mixer)w.mixer.setTime(p?(moving?(dist/1.3)%w.len:0):T%w.len)})}   // a stride every 1.3 m; standing still holds the first pose
+const fmt=s=>Math.floor(s/60)+":"+(s%60).toFixed(1).padStart(4,"0");
+const label=c=>c.name.replace(/_/g," ")+" · "+c.lens+" mm";
+function frame(now){const dt=Math.min((now-last)/1000,.1);last=now;if(playing){t+=dt*SPEEDS[speed];if(t>=span())t=0}
+  const T=sceneTime();act(T);
+  const k=Math.max(0,segs.findIndex(s=>T<s.start+s.len)),cutCam=cams[segs[k]?segs[k].i:0];
+  cams.forEach((c,i)=>{const sg=segs[k]&&segs[k].i===i?segs[k]:segOf(i);pose(c,T-(sg?sg.start:0))});
+  let cam=free;if(view==="cut")cam=cutCam;else if(one())cam=one();else helpers.forEach(h=>h.update());
+  [...$("cut").children].forEach((e,j)=>e.classList.toggle("on",j===k));
+  $("st1").textContent=cam===free?"Free orbit: every camera is a wire frame":(cam.userData.note||label(cam.userData));
+  $("st2").textContent=(cam===free?"Free orbit":label(cam.userData))+" · "+fmt(T);
+  $("lens").textContent=one()?one().userData.lens+" mm":"–";
+  const pr=renderer.getPixelRatio(),w=stage.clientWidth,h=stage.clientHeight;if(renderer.domElement.width!==Math.round(w*pr))renderer.setSize(w,h,false);
+  tags.forEach(x=>x.visible=namesOn&&view==="free");renderer.setScissorTest(false);renderer.setViewport(0,0,w,h);renderer.render(scene,cam);
+  if(view==="free"&&cutCam){ // the monitor: what the cut shows right now
+    const mw=Math.round(w*.3),mh=Math.round(mw/ASPECT),mx=w-mw-Math.round(w*.02),my=Math.round(h*.02);
+    helpers.forEach(x=>x.visible=false);tags.forEach(x=>x.visible=false);renderer.setScissorTest(true);renderer.setScissor(mx,my,mw,mh);renderer.setViewport(mx,my,mw,mh);
+    renderer.render(scene,cutCam);renderer.setScissorTest(false);helpers.forEach(x=>x.visible=true);$("mon").textContent="Monitor · "+label(cutCam.userData)}
+  $("tc").textContent=fmt(t)+" / "+fmt(span());if(document.activeElement!==$("scrub"))$("scrub").value=Math.round(t/span()*1000);
+  requestAnimationFrame(frame)}
+
+const step=n=>{playing=false;$("play").textContent="Play";t=Math.min(Math.max(t+n/fps,0),span()-1e-3)};
+function lens(dir){const c=one();if(!c)return;const i=LENSES.reduce((b,v,j)=>Math.abs(v-c.userData.lens)<Math.abs(LENSES[b]-c.userData.lens)?j:b,0);
+  c.userData.lens=LENSES[Math.min(Math.max(i+dir,0),LENSES.length-1)];c.fov=fov(c.userData.lens);c.updateProjectionMatrix()}
+function copyCam(){let j;if(view==="free")j={name:"new_camera",lens:35,pos:U(free.position),look_at:U(orbit.target)};
+  else{const c=one();if(!c)return;const u=c.userData;j={name:u.name,lens:u.lens,pos:u.pos,look_at:u.look_at};if(u.move)j.move=u.move;if(u.cut)j.cut=u.cut;if(u.note)j.note=u.note}
+  const txt=JSON.stringify(j);$("out").textContent=txt;
+  try{navigator.clipboard.writeText(txt).then(()=>$("msg").textContent="Copied. Paste it into the scene file's cameras.",()=>$("msg").textContent="Select the text below and copy it.")}catch(e){$("msg").textContent="Select the text below and copy it."}}
+$("play").onclick=()=>{playing=!playing;$("play").textContent=playing?"Pause":"Play"};
+$("back").onclick=()=>step(-1);$("fwd").onclick=()=>step(1);
+$("speed").onclick=()=>{speed=(speed+1)%SPEEDS.length;$("speed").textContent=SPEEDS[speed]+"×"};
+$("lensDown").onclick=()=>lens(-1);$("lensUp").onclick=()=>lens(1);$("copy").onclick=copyCam;
+const retimeSel=d=>{const sg=segs[sel];if(!sg)return;sg.len=Math.max(.5,+(sg.len+d).toFixed(1));retime();paint()};
+$("segDown").onclick=()=>retimeSel(-.5);$("segUp").onclick=()=>retimeSel(.5);
+$("copyCut").onclick=()=>{const txt=JSON.stringify(segs.map(s=>({camera:cams[s.i].userData.name,seconds:s.len})));$("out").textContent='"cut": '+txt;
+  try{navigator.clipboard.writeText('"cut": '+txt).then(()=>$("msg").textContent="Copied. Paste it into the scene file.",()=>$("msg").textContent="Select the text below and copy it.")}catch(e){$("msg").textContent="Select the text below and copy it."}};
+$("names").onclick=()=>{namesOn=!namesOn;$("names").setAttribute("aria-pressed",namesOn)};
+$("grid").onclick=()=>{const on=$("grid").getAttribute("aria-pressed")!=="true";$("grid").setAttribute("aria-pressed",on);$("guides").style.display=on?"block":"none"};
+$("scrub").oninput=e=>{t=e.target.value/1000*span()};$("scrub").onchange=e=>e.target.blur();
+addEventListener("keydown",e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;const k=e.key.toLowerCase();
+  if(e.code==="Space"){e.preventDefault();$("play").click()}else if(k==="0")setView("cut");else if(k==="f")setView("free");else if(k==="g")$("grid").click();else if(k==="n")$("names").click();
+  else if(k===",")step(-1);else if(k===".")step(1);else if(k==="[")lens(-1);else if(k==="]")lens(1);
+  else if(/^[1-9]$/.test(k)&&cams[+k-1])setView(String(+k-1))});
+async function openFile(f){if(!f)return;try{build(JSON.parse(await f.text()))}catch(err){$("msg").textContent="That file is not a scene: "+err.message}}
+$("file").onchange=e=>openFile(e.target.files[0]);
+stage.addEventListener("dragover",e=>{e.preventDefault();stage.classList.add("drop")});
+stage.addEventListener("dragleave",()=>stage.classList.remove("drop"));
+stage.addEventListener("drop",e=>{e.preventDefault();stage.classList.remove("drop");openFile(e.dataTransfer.files[0])});
+const pick=new URLSearchParams(location.search).get("scene");
+const load=u=>fetch(u).then(r=>{if(!r.ok)throw 0;return r.json()});
+(pick?load(pick):load("scene.json").catch(()=>load("../examples/hall/scene_v3.json"))).then(build).then(()=>{const q=new URLSearchParams(location.search),v=q.get("view");
+  if(v==="free"||v==="cut")setView(v);else if(v&&cams[+v-1])setView(String(+v-1));
+  if(q.get("t"))t=Math.min(+q.get("t")||0,span()-1e-3);if(q.get("paused")){playing=false;$("play").textContent="Play"}}).catch(()=>{$("msg").textContent="No scene.json beside this page. Open a scene file."});
+</script>
+</body>
+</html>

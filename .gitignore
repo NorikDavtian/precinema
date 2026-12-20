@@ -1,0 +1,8 @@
+# rendered output and local stand-in models stay out of the repo
+out/
+*.blend
+*.blend1
+*.glb
+*.mp4
+.DS_Store
+__pycache__/

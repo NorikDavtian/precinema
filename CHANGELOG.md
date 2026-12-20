@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-20
+
+- The viewer plays a whole film with more than one cut, and "Cameras in 3D" shows every camera in the set with its path. Cameras can follow a path with zoom, roll and handheld; figures can half-sit, act with their face and hold things. The film crew is in the repo as skills: 28 roles, `film-crew` to run them, and `precinema` for the tool (#10).
+
 ## 2026-12-19
 
 - The viewer takes the Cnemai player layout: controls on the picture, and a rail of shot cards with thumbnails beside it (#7).

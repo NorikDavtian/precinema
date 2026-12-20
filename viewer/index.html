@@ -72,7 +72,9 @@ aside{flex:0 0 420px;display:flex;flex-direction:column;gap:14px;position:sticky
 .tx .m i{width:6px;height:6px;border-radius:50%;background:#787880;flex:none}
 .rr.on .tx .m i{background:var(--violet)}
 .solo{position:absolute;top:5px;right:6px;width:24px;height:24px;padding:0;justify-content:center;background:transparent;color:#9a9a9d;font-size:13px}
-@media(max-width:1000px){.page{flex-direction:column;gap:22px}aside{flex:none;width:100%;position:static;max-height:none}}
+#stage>canvas{position:absolute;inset:0}
+#cut button{min-width:0}
+@media(max-width:1000px){.page{flex-direction:column;align-items:stretch;gap:22px}.col{flex:none;width:100%}aside{flex:none;width:100%;position:static;max-height:none}}
 /* the player's own chrome, over the picture, as in the app */
 #chrome{position:absolute;left:0;right:0;bottom:0;padding:30px 14px 8px;background:linear-gradient(to top,rgba(0,0,0,.82),rgba(0,0,0,0));display:grid;gap:2px}
 #scrub{width:100%;margin:0 0 2px;height:4px;accent-color:#fff}
@@ -103,7 +105,7 @@ aside{flex:0 0 420px;display:flex;flex-direction:column;gap:14px;position:sticky
 #who{font:400 12px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.72);text-shadow:0 1px 6px rgba(0,0,0,.8)}
 #line{font:400 24px/1.35 var(--sans);color:#fff;text-align:center;background:rgba(0,0,0,.62);border-radius:6px;padding:6px 16px;text-shadow:0 1px 4px rgba(0,0,0,.6)}
 #chrome #cc{background:transparent;color:#85858a}#chrome #cc[aria-pressed="true"]{color:#fff}#cc span{font:600 11px/1.15 var(--mono);border:1.4px solid currentColor;border-radius:4px;padding:1px 4px}
-@media(max-width:700px){#line{font-size:14px;padding:3px 10px}#who{font-size:9px}#cap{bottom:24%;gap:3px}}
+@media(max-width:700px){header{padding:10px 14px}.page{padding:14px 14px 32px}#cut{gap:1px}#cut button{padding:0;font-size:0}.th{flex-basis:128px;width:128px}.rr .deck{width:104px}.rr .deck+.deck{width:114px}#line{font-size:14px;padding:3px 10px}#who{font-size:9px}#cap{bottom:24%;gap:3px}}
 </style>
 </head>
 <body>

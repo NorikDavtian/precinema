@@ -25,7 +25,7 @@ button:focus-visible,.file:focus-within,input:focus-visible,.rr:focus-visible{ou
 .file input{position:absolute;opacity:0;width:1px;height:1px}
 .page{display:flex;gap:28px;align-items:flex-start;padding:20px 24px 40px;max-width:1720px;margin:0 auto}
 .col{flex:1 1 0;display:flex;flex-direction:column;gap:12px}
-#stage{position:relative;aspect-ratio:16/9;width:100%;border-radius:9px;overflow:hidden;background:#040405}
+#stage{position:relative;aspect-ratio:var(--ar,16/9);width:100%;border-radius:9px;overflow:hidden;background:#040405}
 #stage.drop{outline:2px solid var(--violet)}
 #stage canvas{display:block;width:100%;height:100%}
 .stamp{position:absolute;font:400 11px var(--mono);color:var(--ink);background:rgba(10,10,11,.72);padding:2px 7px;border-radius:4px;pointer-events:none}
@@ -59,7 +59,7 @@ aside{flex:0 0 420px;display:flex;flex-direction:column;gap:14px;position:sticky
 .rr{position:relative;display:flex;gap:12px;border-radius:7px;cursor:pointer}
 .rr:hover{background:rgba(255,255,255,.04)}
 .rr.on{background:rgba(255,255,255,.08)}
-.th{position:relative;flex:0 0 176px;width:176px;aspect-ratio:16/9;border-radius:7px;overflow:hidden;background:#111114}
+.th{position:relative;align-self:flex-start;flex:0 0 176px;width:176px;aspect-ratio:var(--ar,16/9);border-radius:7px;overflow:hidden;background:#111114}
 .th canvas{display:block;width:100%;height:100%}
 .bd,.du{position:absolute;font:400 8.5px var(--mono);color:#fff;background:rgba(0,0,0,.72);padding:2px 5px;border-radius:3px;letter-spacing:.06em}
 .bd{top:6px;left:6px;text-transform:uppercase}.du{bottom:6px;right:6px;font-size:9.5px;font-weight:500}
@@ -156,12 +156,15 @@ aside{flex:0 0 420px;display:flex;flex-direction:column;gap:14px;position:sticky
 // Scene files are in meters with z up (Blender); three.js is y up. (x,y,z) -> (x,z,-y), and back.
 const V=a=>new THREE.Vector3(a[0],a[2],-a[1]),U=v=>[v.x,-v.z,v.y].map(n=>+n.toFixed(2));
 const $=id=>document.getElementById(id),rad=THREE.MathUtils.degToRad;
-const stage=$("stage"),ASPECT=16/9,SENSOR=36,LENSES=[14,18,24,35,50,85,135],SPEEDS=[1,.5,.25];
-const fov=mm=>2*THREE.MathUtils.radToDeg(Math.atan(SENSOR/ASPECT/2/mm));
+let ASPECT=16/9;
+const stage=$("stage"),HIGH=20.25,LENSES=[14,18,24,35,50,85,135],SPEEDS=[1,.5,.25];
+const fov=mm=>2*THREE.MathUtils.radToDeg(Math.atan(HIGH/2/mm));
 const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 stage.prepend(renderer.domElement);
 const free=new THREE.PerspectiveCamera(fov(35),ASPECT,.1,500);
+// the frame: "21:9" shows more at the sides; a lens keeps its height in the frame
+function frameShape(a){const[w,h]=String(a||"16:9").split(":").map(Number);ASPECT=w>0&&h>0?w/h:16/9;document.documentElement.style.setProperty("--ar",ASPECT);free.aspect=ASPECT;free.updateProjectionMatrix()}
 const orbit=new THREE.OrbitControls(free,renderer.domElement);
 let film=null,worlds=new Map(),cutName="",rig=null,lamps=[],open3d=[],ccOn=true,work,scene,spec,cams=[],helpers=[],timed=[],keyed=[],walkers=[],tags=[],namesOn=true,segs=[],rows=[],wantThumbs=false,sel=0,total=1,fps=12,view="cut",t=0,playing=true,speed=0,last=performance.now();
 
@@ -172,6 +175,7 @@ const turn=(m,r)=>m.rotation.set(rad(r[0]),rad(r[2]),-rad(r[1]));
 function box(pos,size,color,rot,glow,shape){const c=color||[.5,.5,.52];
   let geo;   // shape: cylinder (a disc, flat along its thinnest side), round (a rod along y), nose (a rod that tapers)
   if(shape==="cylinder"){const ax=size.indexOf(Math.min(...size));geo=new THREE.CylinderGeometry(.5,.5,1,36);if(ax===0)geo.rotateZ(Math.PI/2);if(ax===1)geo.rotateX(Math.PI/2);geo.scale(size[0],size[2],size[1])}
+  else if(shape==="flame"){geo=new THREE.ConeGeometry(.5,1,7);geo.scale(size[0],size[2],size[1])}
   else if(shape==="round"||shape==="nose"){geo=new THREE.CylinderGeometry(shape==="nose"?.11:.5,.5,1,20);geo.rotateX(-Math.PI/2);geo.scale(size[0],size[2],size[1])}
   else geo=new THREE.BoxGeometry(size[0],size[2],size[1]);
   const m=new THREE.Mesh(geo,glow>=1?new THREE.MeshBasicMaterial({color:new THREE.Color(c[0],c[1],c[2]).multiplyScalar(Math.min(glow,1.4)),transparent:c[3]!=null&&c[3]<1,opacity:c[3]==null?1:c[3]}):mat(color));if(glow&&glow<1)m.material.emissive=new THREE.Color(c[0],c[1],c[2]).multiplyScalar(glow);m.position.copy(V(pos));if(rot)turn(m,rot);return m}
@@ -251,13 +255,13 @@ function showRig(k){if(!rig)return;rig.visible=view==="free";if(!rig.visible)ret
     const far=free.position.distanceTo(b.position),sz=Math.min(Math.max(far/16,.3),1.5)*(on?1.5:.8);b.scale.setScalar(sz);
     b.children.forEach(m=>{if(m.isMesh){m.material.color.setHex(on?0xff7a59:0x8f7ab5);m.material.transparent=false}});u.num.visible=namesOn;u.num.material.opacity=on?1:.75;
     if(u.line){u.line.material.color.setHex(on?0xff7a59:0xc0a6e8);u.line.material.opacity=on?1:.22}const h=helpers[i];h.visible=!!on;if(on){const e=h.camera;e.position.copy(c.position);e.quaternion.copy(c.quaternion);e.fov=c.fov;e.updateProjectionMatrix();e.updateMatrixWorld()}})}
-function openFilm(f,base){film={...f,base:base||"",json:{},wait:{},cur:null};worlds.clear();return playCut(Object.keys(f.cuts)[0])}
+function openFilm(f,base){frameShape(f.aspect);film={...f,base:base||"",json:{},wait:{},cur:null};worlds.clear();return playCut(Object.keys(f.cuts)[0])}
 async function playCut(name,at){const d=film.cuts[name];cutName=name;const s0=await getShot(d.shots[0]);
   if(rig&&scene)scene.remove(rig);set({...s0,cameras:d.shots.map(id=>({...film.shots[id].camera,name:id,tag:id.replace(/^0/,""),title:film.shots[id].title,note:film.shots[id].note})),cut:d.shots.map(id=>({camera:id,seconds:film.shots[id].seconds}))});
   helpers.forEach(h=>rig.add(h));worlds.set(d.shots[0],keep());film.cur=d.shots[0];$("title").textContent=film.title;free.position.copy(V([17,-21,17]));orbit.target.copy(V([0,-4.5,1.5]));orbit.update();
   document.querySelectorAll("#cuts button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.k===name));t=at||0;setView(at==null&&!build.seen?"free":view);build.seen=1;
   d.shots.forEach((id,j)=>setTimeout(()=>getShot(id),300+j*150))}
-function build(s,base){if(s.cuts&&s.shots){const b=$("cuts");b.textContent="";Object.keys(s.cuts).forEach(k=>{const e=document.createElement("button");e.type="button";e.dataset.k=k;e.textContent=s.cuts[k].title;e.onclick=()=>playCut(k,0);b.append(e)});return openFilm(s,base)}film=null;$("cuts").textContent="";set(s)}
+function build(s,base){if(s.cuts&&s.shots){const b=$("cuts");b.textContent="";Object.keys(s.cuts).forEach(k=>{const e=document.createElement("button");e.type="button";e.dataset.k=k;e.textContent=s.cuts[k].title;e.onclick=()=>playCut(k,0);b.append(e)});return openFilm(s,base)}film=null;$("cuts").textContent="";frameShape((s.render||{}).aspect);set(s)}
 function set(s){const inner=film&&!s.cut0&&s.cameras.length===1&&cams.length>1;spec=s;scene=new THREE.Scene();lamps=[];open3d=[];timed=[];keyed=[];walkers=[];tags=[];if(!inner){cams=[];helpers=[];sel=0}fps=(s.render&&s.render.fps)||12;$("out").textContent="";
   const bg=(s.render&&s.render.background)||[.015,.014,.018];scene.background=new THREE.Color(bg[0],bg[1],bg[2]).multiplyScalar(s.lights?1:2.2);
   work=new THREE.HemisphereLight(0xffffff,0x33333a,.75);scene.add(work);const d=new THREE.DirectionalLight(0xffffff,.55);d.position.set(6,14,9);work.add(d);
@@ -303,7 +307,7 @@ const line=(n,note)=>{if(film)return note||"";const p=String(n||"").split("_")[0
 // the rail: one row per shot in the cut, then any camera left out of it; the thumbnail is the shot's middle frame
 function rail(){const box=$("rows");box.textContent="";rows=[];
   const mk=(i,j)=>{const e=document.createElement("div");e.className="rr";e.tabIndex=0;e.setAttribute("role","button");
-    e.innerHTML=(j<0?'':'<span class="deck"></span><span class="deck"></span>')+'<div class="th"><canvas width="352" height="198"></canvas><span class="bd"></span><span class="du"></span><span class="pl">▶</span></div><div class="tx"><div class="k"></div><div class="t"></div><div class="s"></div><div class="m"><i></i><span></span></div></div><button type="button" class="solo" aria-pressed="false" title="Look through this camera alone" aria-label="Look through this camera alone">◉</button>';
+    e.innerHTML=(j<0?'':'<span class="deck"></span><span class="deck"></span>')+'<div class="th"><canvas width="352" height="'+Math.round(352/ASPECT)+'"></canvas><span class="bd"></span><span class="du"></span><span class="pl">▶</span></div><div class="tx"><div class="k"></div><div class="t"></div><div class="s"></div><div class="m"><i></i><span></span></div></div><button type="button" class="solo" aria-pressed="false" title="Look through this camera alone" aria-label="Look through this camera alone">◉</button>';
     const go=()=>{if(j<0)return setView(String(i));sel=j;if(view!=="cut"&&view!=="free")setView("cut");t=segs[j].start+1e-3;paint()};
     e.onclick=go;e.onkeydown=ev=>{if(ev.target===e&&(ev.key==="Enter"||ev.key===" ")){ev.preventDefault();ev.stopPropagation();go()}};
     e.querySelector(".solo").onclick=ev=>{ev.stopPropagation();setView(view===String(i)?"cut":String(i))};rows.push({e,i,j});box.append(e)};
@@ -313,9 +317,9 @@ function fill(){rows.forEach(r=>{const c=cams[r.i].userData,sg=r.j>=0?segs[r.j]:
     q(".bd").textContent=sg?"Shot "+(r.j+1):"Camera";q(".du").textContent=fmt(len);q(".bd").textContent=c.tag?"Shot "+c.tag:q(".bd").textContent;q(".k").textContent=(sg?"Shot "+(c.tag||r.j+1):"Not in the cut")+" · "+c.lens+" mm";
     q(".t").textContent=nice(c.name);q(".s").textContent=line(c.name,c.note);q(".m span").textContent=sg?fmt(sg.start)+" to "+fmt(sg.start+len):"Look through it to try it"});
   $("count").textContent=segs.length+(segs.length===1?" shot · ":" shots · ")+fmt(total);wantThumbs=true}
-function thumbs(w,h,T,k){if(film){rows.forEach(r=>{const im=new Image();im.onload=()=>r.e.querySelector("canvas").getContext("2d").drawImage(im,0,0,352,198);im.src=film.base+cams[r.i].userData.name+".jpg"});return}if(rig)rig.visible=false;helpers.forEach(x=>x.visible=false);tags.forEach(x=>x.visible=false);renderer.setScissorTest(false);renderer.setViewport(0,0,w,h);
+function thumbs(w,h,T,k){if(film){rows.forEach(r=>{const im=new Image();im.onload=()=>r.e.querySelector("canvas").getContext("2d").drawImage(im,0,0,352,Math.round(352/ASPECT));im.src=film.base+cams[r.i].userData.name+".jpg"});return}if(rig)rig.visible=false;helpers.forEach(x=>x.visible=false);tags.forEach(x=>x.visible=false);renderer.setScissorTest(false);renderer.setViewport(0,0,w,h);
   rows.forEach(r=>{const c=cams[r.i],sg=r.j>=0?segs[r.j]:null,m=c.userData.move,len=sg?sg.len:(m&&m.seconds)||3;act((sg?sg.start:0)+len/2);pose(c,len/2);
-    renderer.render(scene,c);r.e.querySelector("canvas").getContext("2d").drawImage(renderer.domElement,0,0,352,198)});
+    renderer.render(scene,c);r.e.querySelector("canvas").getContext("2d").drawImage(renderer.domElement,0,0,352,Math.round(352/ASPECT))});
   act(T);poseAll(T,k)}
 const poseAll=(T,k)=>cams.forEach((c,i)=>{const sg=segs[k]&&segs[k].i===i?segs[k]:segOf(i);pose(c,T-(sg?sg.start:0))});
 function retime(){let at=0;segs.forEach(s=>{s.start=at;at+=s.len});total=at||1}
@@ -390,7 +394,7 @@ if(playing){t+=dt*SPEEDS[speed];if(t>=span())t=0}
   $("st1").textContent=cam===free?line(cutCam.userData.name,cutCam.userData.note)+" The orange camera is shooting now and the line is its path. Click any camera to go to its shot.":line(cam.userData.name,cam.userData.note);
   $("st2").textContent=(cam===free?"Free orbit":label(cam.userData))+" · "+fmt(T);
   $("cutrow").hidden=false;$("lens").textContent=one()?one().userData.lens+" mm":"–";
-  const pr=renderer.getPixelRatio(),w=stage.clientWidth,h=stage.clientHeight;if(renderer.domElement.width!==Math.round(w*pr))renderer.setSize(w,h,false);if(wantThumbs&&w){wantThumbs=false;thumbs(w,h,T,k)}
+  const pr=renderer.getPixelRatio(),w=stage.clientWidth,h=stage.clientHeight;if(renderer.domElement.width!==Math.round(w*pr)||Math.abs(renderer.domElement.height-h*pr)>1.5)renderer.setSize(w,h,false);if(wantThumbs&&w){wantThumbs=false;thumbs(w,h,T,k)}
   tags.forEach(x=>x.visible=namesOn&&view==="free");renderer.setScissorTest(false);renderer.setViewport(0,0,w,h);renderer.render(scene,cam);
   if(view==="free"&&cutCam){ // the monitor: what the cut shows right now
     const mw=Math.round(w*.34),mh=Math.round(mw/ASPECT),mx=w-mw-Math.round(w*.02),my=64;$("mon").style.bottom=(my+mh+6)+"px";$("mon").style.right=(w-mx-mw)+"px";

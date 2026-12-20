@@ -71,12 +71,13 @@ footer{flex:none;border-top:1px solid var(--line);padding:10px 16px 12px;display
 <span class="lb">Lens</span><button id="lensDown" type="button" aria-label="Wider lens">Wider</button><span id="lens">–</span><button id="lensUp" type="button" aria-label="Longer lens">Longer</button>
 <button id="grid" type="button" aria-pressed="false">Frame guides</button>
 <button id="names" type="button" aria-pressed="true">Names in free orbit</button>
+<button id="work" type="button" aria-pressed="true">Work light</button>
 <span class="grow"></span>
 <button id="copy" type="button">Copy this camera</button>
 </div>
 <div class="row" id="cutrow"><span class="lb">Selected shot</span><button id="segDown" type="button">Shorter</button><span id="segLen" style="font:400 13px var(--mono);min-width:4.5em;text-align:center">–</span><button id="segUp" type="button">Longer</button><span class="grow"></span><button id="copyCut" type="button">Copy the cut</button></div>
 <div id="out" aria-live="polite"></div>
-<div class="hint">Space plays. Comma and period step a frame. 0 is the cut, 1 to 9 look through a camera, F orbits freely with a monitor of the cut. Pick a shot in the bar to jump to it and change its length. [ and ] change the lens. G shows guides, N shows names. Drop a scene file on the picture to open it.</div>
+<div class="hint">Space plays. Comma and period step a frame. 0 is the cut, 1 to 9 look through a camera, F orbits freely with a monitor of the cut. Pick a shot in the bar to jump to it and change its length. [ and ] change the lens. G shows guides, N shows names, L switches the work light in a lit scene. Drop a scene file on the picture to open it.</div>
 </footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -93,13 +94,14 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 stage.prepend(renderer.domElement);
 const free=new THREE.PerspectiveCamera(fov(35),ASPECT,.1,500);
 const orbit=new THREE.OrbitControls(free,renderer.domElement);
-let scene,spec,cams=[],helpers=[],timed=[],keyed=[],walkers=[],tags=[],namesOn=true,segs=[],sel=0,total=1,fps=12,view="cut",t=0,playing=true,speed=0,last=performance.now();
+let work,scene,spec,cams=[],helpers=[],timed=[],keyed=[],walkers=[],tags=[],namesOn=true,segs=[],sel=0,total=1,fps=12,view="cut",t=0,playing=true,speed=0,last=performance.now();
 
 const mat=(c,flat)=>{c=c||[.5,.5,.52,1];const a=c[3]==null?1:c[3];
   const m=new (flat?THREE.MeshBasicMaterial:THREE.MeshLambertMaterial)({color:new THREE.Color(c[0],c[1],c[2]),transparent:a<1,opacity:a,depthWrite:a>=1});
   if(flat)m.side=THREE.DoubleSide;return m};
 const turn=(m,r)=>m.rotation.set(rad(r[0]),rad(r[2]),-rad(r[1]));
-function box(pos,size,color,rot){const m=new THREE.Mesh(new THREE.BoxGeometry(size[0],size[2],size[1]),mat(color));m.position.copy(V(pos));if(rot)turn(m,rot);return m}
+function box(pos,size,color,rot,glow){const c=color||[.5,.5,.52];
+  const m=new THREE.Mesh(new THREE.BoxGeometry(size[0],size[2],size[1]),glow?new THREE.MeshBasicMaterial({color:new THREE.Color(c[0],c[1],c[2]).multiplyScalar(glow)}):mat(color));m.position.copy(V(pos));if(rot)turn(m,rot);return m}
 // A figure is a jointed low-poly person: build, hair, hat, coat and color tell one from another.
 function tag(text,y){const c=document.createElement("canvas");c.width=320;c.height=64;const x=c.getContext("2d");
   x.fillStyle="rgba(10,10,11,.72)";x.fillRect(0,8,320,48);x.fillStyle="#ededee";x.font="500 26px JetBrains Mono,monospace";x.textAlign="center";x.textBaseline="middle";x.fillText(text,160,33,300);
@@ -110,20 +112,21 @@ function mannequin(o){const k=(o.height||1.75)/1.75,b={slim:.85,heavy:1.28}[o.bu
   const P=(geo,col,x,y,z,par)=>{const m=new THREE.Mesh(geo,mat(col));m.material.flatShading=true;m.material.side=THREE.DoubleSide;m.position.set(x,y,z);(par||root).add(m);return m};
   const cyl=(rt,rb,h,n,open)=>new THREE.CylinderGeometry(rt,rb,h,n||6,1,!!open),ico=(r,d)=>new THREE.IcosahedronGeometry(r,d||0),bx=(x,y,z)=>new THREE.BoxGeometry(x,y,z);
   P(cyl(.2*b,.15*b,.52),c,0,.27,0,up).scale.z=.62;P(cyl(.15*b,.16*b,.16),dk,0,.9,0).scale.z=.62;
-  P(cyl(.05,.05,.08),sk,0,.57,0,up);P(ico(.115,1),sk,0,.72,0,up);P(bx(.04,.04,.05),sk,0,.71,-.115,up);
-  [-1,1].forEach(d=>P(bx(.028,.02,.02),hc,d*.042,.74,-.106,up));
+  P(cyl(.05,.05,.08),sk,0,.57,0,up);const head=new THREE.Group();head.position.y=.6;up.add(head);   // the head turns on the neck
+  P(ico(.115,1),sk,0,.12,0,head);P(bx(.04,.04,.05),sk,0,.11,-.115,head);
+  [-1,1].forEach(d=>P(bx(.028,.02,.02),hc,d*.042,.14,-.106,head));
   const limb=(par,x,y,r,l1,l2,col,end)=>{const a=new THREE.Group();a.position.set(x,y,0);par.add(a);P(cyl(r,r*.85,l1),col,0,-l1/2,0,a);
     const j=new THREE.Group();j.position.y=-l1;a.add(j);P(cyl(r*.85,r*.7,l2),col,0,-l2/2,0,j);end(j,l2);return{a,j}};
   const legs=[-1,1].map(d=>limb(root,d*.09*b,.9,.075*b,.42,.42,dk,(j,l)=>P(bx(.09,.06,.22),hc,0,-l-.03,-.05,j)));
   const arms=[-1,1].map(d=>limb(up,d*(.2*b+.05),.5,.05*b,.29,.27,c,(j,l)=>P(ico(.045),sk,0,-l-.03,0,j)));
-  if(o.hair){P(new THREE.SphereGeometry(.125,8,5,0,Math.PI*2,0,Math.PI*.5),hc,0,.73,.012,up);
-    if(o.hair==="long")P(bx(.21,.32,.08),hc,0,.6,.1,up);if(o.hair==="bun")P(ico(.06),hc,0,.83,.1,up)}
-  if(o.hat==="cap"){P(cyl(.125,.128,.05,8),hc,0,.83,0,up);P(bx(.17,.02,.12),hc,0,.81,-.16,up)}
-  if(o.hat==="brim"){P(cyl(.11,.12,.1,8),hc,0,.86,0,up);P(cyl(.23,.23,.015,10),hc,0,.81,0,up)}
+  if(o.hair){P(new THREE.SphereGeometry(.125,8,5,0,Math.PI*2,0,Math.PI*.5),hc,0,.13,.012,head);
+    if(o.hair==="long")P(bx(.21,.32,.08),hc,0,0,.1,head);if(o.hair==="bun")P(ico(.06),hc,0,.23,.1,head)}
+  if(o.hat==="cap"){P(cyl(.125,.128,.05,8),hc,0,.23,0,head);P(bx(.17,.02,.12),hc,0,.21,-.16,head)}
+  if(o.hat==="brim"){P(cyl(.11,.12,.1,8),hc,0,.26,0,head);P(cyl(.23,.23,.015,10),hc,0,.21,0,head)}
   if(o.coat&&!sit)P(cyl(.16*b,.25*b,.5,6,true),c,0,.68,0).scale.z=.7;
   if(sit){root.position.y=-.43*k;legs.forEach(l=>{l.a.rotation.x=Math.PI/2;l.j.rotation.x=-Math.PI/2});arms.forEach(l=>{l.a.rotation.x=.45;l.j.rotation.x=.7})}
   if(o.name&&o.label!==false)g.add(tag(o.label||o.name,(sit?1.5:1.98)*k));
-  g.userData.limbs={legs,arms,up};return g}
+  g.userData.limbs={legs,arms,up,head};return g}
 function standIn(o,holder,w){ // the rigged model replaces the block figure once it has loaded
   new THREE.GLTFLoader().load("standin.glb",g=>{const m=g.scene,b=new THREE.Box3().setFromObject(m),s=(o.height||1.75)/(b.max.y-b.min.y);
     const c=o.color||[.9,.9,.9];m.traverse(n=>{if(!n.isMesh)return;if(!n.geometry.attributes.normal)n.geometry.computeVertexNormals();
@@ -134,18 +137,26 @@ function standIn(o,holder,w){ // the rigged model replaces the block figure once
     $("msg").textContent=""},undefined,()=>{$("msg").textContent="Stand-in model not found: showing a block figure"})}
 
 function build(s){spec=s;scene=new THREE.Scene();cams=[];helpers=[];timed=[];keyed=[];walkers=[];tags=[];sel=0;fps=(s.render&&s.render.fps)||12;$("out").textContent="";
-  const bg=(s.render&&s.render.background)||[.015,.014,.018];scene.background=new THREE.Color(bg[0],bg[1],bg[2]).multiplyScalar(2.2);
-  scene.add(new THREE.HemisphereLight(0xffffff,0x33333a,.75));const d=new THREE.DirectionalLight(0xffffff,.55);d.position.set(6,14,9);scene.add(d);
+  const bg=(s.render&&s.render.background)||[.015,.014,.018];scene.background=new THREE.Color(bg[0],bg[1],bg[2]).multiplyScalar(s.lights?1:2.2);
+  work=new THREE.HemisphereLight(0xffffff,0x33333a,.75);scene.add(work);const d=new THREE.DirectionalLight(0xffffff,.55);d.position.set(6,14,9);work.add(d);
+  const L=s.lights;work.visible=!L;$("work").setAttribute("aria-pressed",!L);$("work").disabled=!L;
+  if(L){scene.add(new THREE.AmbientLight(0xffffff,L.ambient==null?.05:L.ambient));   // a scene with lights is lit only by them
+    (L.list||[]).forEach(l=>{const c=l.color||[1,1,1],col=new THREE.Color(c[0],c[1],c[2]),pw=l.power==null?1:l.power;let x;
+      if(l.kind==="spot"){x=new THREE.SpotLight(col,pw*1.8,0,rad((l.angle||30)/2),.35);x.position.copy(V(l.pos));x.target.position.copy(V(l.look_at));scene.add(x.target)}
+      else if(l.kind==="area"){const p=V(l.pos),t=V(l.look_at),back=Math.hypot(...(l.size||[4,4]))*.6;   // stood in for by a point set back behind the panel
+        x=new THREE.PointLight(col,pw*1.5,(l.reach||45)+back,1);x.position.copy(p.add(p.clone().sub(t).normalize().multiplyScalar(back)))}
+      else{x=new THREE.PointLight(col,pw*1.2,l.reach||30,1.5);x.position.copy(V(l.pos))}
+      scene.add(x)})};
   (s.objects||[]).forEach(o=>{let node;
     if(o.kind==="box"&&o.pivot){node=new THREE.Group();node.position.copy(V(o.pivot));node.add(box(o.pos.map((v,j)=>v-o.pivot[j]),o.size,o.color));if(o.rot)turn(node,o.rot);if(o.keys)keyed.push({m:node,o,hinge:1})}
-    else if(o.kind==="box"){node=new THREE.Group();const a=o.array||{count:1,step:[0,0,0]};for(let n=0;n<a.count;n++)node.add(box(o.pos.map((v,j)=>v+a.step[j]*n),o.size,o.color,o.rot));
+    else if(o.kind==="box"){node=new THREE.Group();const a=o.array||{count:1,step:[0,0,0]};for(let n=0;n<a.count;n++)node.add(box(o.pos.map((v,j)=>v+a.step[j]*n),o.size,o.color,o.rot,o.glow));
       if(o.keys)keyed.push({m:node.children[0],o})}
     else if(o.kind==="beam"){const a=V(o.from),b=V(o.to),dir=b.clone().sub(a),len=dir.length();
       node=new THREE.Mesh(new THREE.CylinderGeometry(o.r1||2,o.r0||.1,len,32,1,true),mat(o.color||[1,.95,.85,.15],true));
       node.position.copy(a.add(b).multiplyScalar(.5));node.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());node.renderOrder=2}
     else if(o.kind==="figure"){node=new THREE.Group();const body=new THREE.Group();body.add(mannequin(o));node.add(body);node.position.copy(V(o.pos));node.rotation.y=rad(o.facing||0);
       const w={o,node,body};w.limbs=body.children[0].userData.limbs;walkers.push(w);
-      if((o.path||[]).some(k=>k.pose==="sit")){w.sit=mannequin({...o,pose:"sit"});w.sit.visible=false;node.add(w.sit)}
+      if((o.path||[]).some(k=>k.pose==="sit")){w.sit=mannequin({...o,pose:"sit"});w.sitHead=w.sit.userData.limbs.head;w.sit.visible=false;node.add(w.sit)}
       if(o.glb&&(o.pose||"stand")==="stand"){$("msg").textContent="Loading the stand-in…";standIn(o,body,w)}}
     if(!node)return;scene.add(node);if(o.show)timed.push({node,show:o.show,fade:o.fade})});
   // a wide free view of the whole set, measured before the camera wire frames are added
@@ -183,14 +194,15 @@ function act(T){ // who is visible and where everyone stands at scene time T
   keyed.forEach(({m,o,hinge})=>{const ks=o.keys;let i=0;while(i<ks.length-1&&T>=ks[i+1].t)i++;const a=ks[i],b=ks[Math.min(i+1,ks.length-1)];
     let u=b.t>a.t?Math.min(Math.max((T-a.t)/(b.t-a.t),0),1):0;u=u*u*(3-2*u);const mix=(x,y)=>x.map((v,j)=>v+(y[j]-v)*u);
     if(!hinge)m.position.copy(V(mix(a.pos||o.pos,b.pos||a.pos||o.pos)));turn(m,mix(a.rot||o.rot||[0,0,0],b.rot||a.rot||o.rot||[0,0,0]))});
-  walkers.forEach(w=>{const p=w.o.path;let moving=false,dist=0,lean=0,arm=0;
+  walkers.forEach(w=>{const p=w.o.path;let moving=false,dist=0,lean=0,arm=0,head=0;
     if(p&&p.length){let i=0;while(i<p.length-1&&T>=p[i+1].t)i++;const a=p[i],b=p[Math.min(i+1,p.length-1)];
       const u=b.t>a.t?Math.min(Math.max((T-a.t)/(b.t-a.t),0),1):0,A=V(a.pos),B=V(b.pos);
-      lean=(a.lean||0)+((b.lean||0)-(a.lean||0))*u;arm=(a.arm||0)+((b.arm||0)-(a.arm||0))*u;
+      lean=(a.lean||0)+((b.lean||0)-(a.lean||0))*u;arm=(a.arm||0)+((b.arm||0)-(a.arm||0))*u;head=(a.head||0)+((b.head||0)-(a.head||0))*u*u*(3-2*u);
       for(let j=0;j<i;j++)dist+=V(p[j].pos).distanceTo(V(p[j+1].pos));dist+=A.distanceTo(B)*u;
       w.node.position.copy(A.clone().lerp(B,u));moving=u>0&&u<1&&A.distanceTo(B)>.01;
       const f=moving&&a.facing==null?Math.atan2(-(B.x-A.x),-(B.z-A.z)):rad(a.facing!=null?a.facing:(w.o.facing||0));w.node.rotation.y=f;if(w.sit){const down=a.pose==="sit";w.sit.visible=down;w.body.visible=!down}}
     else moving=!!w.mixer;
+    if(w.limbs&&w.limbs.head)w.limbs.head.rotation.y=rad(head);if(w.sitHead)w.sitHead.rotation.y=rad(head);
     if(w.limbs&&w.o.pose!=="sit"){const v=moving?Math.sin(dist/1.4*Math.PI*2):0;   // a stride every 1.4 m
       w.limbs.legs.forEach((l,i)=>{const q=i?-v:v;l.a.rotation.x=q*.55;l.j.rotation.x=-Math.max(0,-q)*.8});
       w.limbs.arms.forEach((l,i)=>{const q=i?v:-v;l.a.rotation.x=q*.45;l.j.rotation.x=moving?.3:.08});
@@ -231,11 +243,12 @@ const retimeSel=d=>{const sg=segs[sel];if(!sg)return;sg.len=Math.max(.5,+(sg.len
 $("segDown").onclick=()=>retimeSel(-.5);$("segUp").onclick=()=>retimeSel(.5);
 $("copyCut").onclick=()=>{const txt=JSON.stringify(segs.map(s=>({camera:cams[s.i].userData.name,seconds:s.len})));$("out").textContent='"cut": '+txt;
   try{navigator.clipboard.writeText('"cut": '+txt).then(()=>$("msg").textContent="Copied. Paste it into the scene file.",()=>$("msg").textContent="Select the text below and copy it.")}catch(e){$("msg").textContent="Select the text below and copy it."}};
+$("work").onclick=()=>{work.visible=!work.visible;$("work").setAttribute("aria-pressed",work.visible)};
 $("names").onclick=()=>{namesOn=!namesOn;$("names").setAttribute("aria-pressed",namesOn)};
 $("grid").onclick=()=>{const on=$("grid").getAttribute("aria-pressed")!=="true";$("grid").setAttribute("aria-pressed",on);$("guides").style.display=on?"block":"none"};
 $("scrub").oninput=e=>{t=e.target.value/1000*span()};$("scrub").onchange=e=>e.target.blur();
 addEventListener("keydown",e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;const k=e.key.toLowerCase();
-  if(e.code==="Space"){e.preventDefault();$("play").click()}else if(k==="0")setView("cut");else if(k==="f")setView("free");else if(k==="g")$("grid").click();else if(k==="n")$("names").click();
+  if(e.code==="Space"){e.preventDefault();$("play").click()}else if(k==="0")setView("cut");else if(k==="f")setView("free");else if(k==="l"&&!$("work").disabled)$("work").click();else if(k==="g")$("grid").click();else if(k==="n")$("names").click();
   else if(k===",")step(-1);else if(k===".")step(1);else if(k==="[")lens(-1);else if(k==="]")lens(1);
   else if(/^[1-9]$/.test(k)&&cams[+k-1])setView(String(+k-1))});
 async function openFile(f){if(!f)return;try{build(JSON.parse(await f.text()))}catch(err){$("msg").textContent="That file is not a scene: "+err.message}}
@@ -245,7 +258,7 @@ stage.addEventListener("dragleave",()=>stage.classList.remove("drop"));
 stage.addEventListener("drop",e=>{e.preventDefault();stage.classList.remove("drop");openFile(e.dataTransfer.files[0])});
 const pick=new URLSearchParams(location.search).get("scene");
 const load=u=>fetch(u).then(r=>{if(!r.ok)throw 0;return r.json()});
-(pick?load(pick):load("scene.json").catch(()=>load("../examples/hall/scene_v3.json"))).then(build).then(()=>{const q=new URLSearchParams(location.search),v=q.get("view");
+(pick?load(pick):load("scene.json").catch(()=>load("../examples/hall/scene_v4.json"))).then(build).then(()=>{const q=new URLSearchParams(location.search),v=q.get("view");
   if(v==="free"||v==="cut")setView(v);else if(v&&cams[+v-1])setView(String(+v-1));
   if(q.get("t"))t=Math.min(+q.get("t")||0,span()-1e-3);if(q.get("paused")){playing=false;$("play").textContent="Play"}}).catch(()=>{$("msg").textContent="No scene.json beside this page. Open a scene file."});
 </script>

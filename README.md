@@ -2,18 +2,18 @@
 
 **Block a scene in the time it takes to describe it. Watch it in 3D before a single frame is paid for.**
 
-![The cinema hall in free orbit: every camera drawn as a wire frame, with a monitor showing what the cut sees](docs/img/hero.png)
+![The last shot of the example: one projector beam, a man in his seat, and the house filling around him](docs/img/hero.png)
 
 Precinema turns one small JSON file into a staged, moving, cut-together scene: a set, people who
-walk and sit, a beam of light, and cameras with real lenses. You watch it live in the browser,
+walk and sit, lights, and cameras with real lenses. You watch it live in the browser,
 orbit the set, try a longer lens, trim a shot, and copy the result straight back into the file.
 
 No video is rendered to look at it. Nothing is paid for. Change a number and reload.
 
 | | |
 |---|---|
-| ![Tomas walks down the aisle toward an 85 mm lens](docs/img/walk.png) | ![The close shot on his face as a guest fades in behind him](docs/img/face.png) |
-| Shot B: he walks toward an 85 mm lens | Shot E: the close-up, a guest arriving behind him |
+| ![Tomas walks down the aisle under the beam](docs/img/walk.png) | ![The close shot: he turns his head as a guest arrives behind him](docs/img/face.png) |
+| Shot B: he walks toward a 50 mm lens, the beam over his head | Shot E: he hears a seat fold behind him and looks |
 
 ## Thirty seconds to a scene
 
@@ -35,6 +35,7 @@ There is nothing to install and nothing to build: the viewer is one HTML file.
 - **Try a lens.** Step from 14 to 135 mm and see the frame change.
 - **Retime the cut.** Pick a shot in the bar, make it shorter or longer, copy the cut list.
 - **Find a new angle.** Fly to it in free orbit and copy the view as a camera.
+- **Light it.** A scene with lights is lit only by them; `L` switches on a work light to block by.
 - **Step by frame**, slow down to quarter speed, switch on thirds and a safe area.
 - **Link to a moment:** `?view=free&t=12.6&paused=1` opens that view at that second.
 
@@ -59,8 +60,8 @@ There is nothing to install and nothing to build: the viewer is one HTML file.
 ```
 
 Meters, z up, seconds. Boxes can hinge and move on keys. Figures have a build, hair, a hat, a
-coat, a name tag, and can walk a path, lean, reach and sit. Anything can appear on cue and fade
-in. The whole format is one page: [docs/scene-format.md](docs/scene-format.md).
+coat, a name tag, and can walk a path, lean, reach, sit and turn their head. Anything can appear
+on cue and fade in. Lights are a spot, an area or a point, and any box can glow. The whole format is one page: [docs/scene-format.md](docs/scene-format.md).
 
 Because it is data, an agent can write it. That is the point: a director describes the scene,
 an agent stages it, and everyone looks at the same set before a render is ordered.
@@ -76,6 +77,7 @@ an agent stages it, and everyone looks at the same set before a render is ordere
 | `F` | Free orbit with the monitor |
 | `[` and `]` | Wider lens, longer lens |
 | `G` | Frame guides |
+| `L` | Work light, in a scene with lights |
 | `N` | Name tags |
 
 Drop a scene file on the picture to open it, or pass `?scene=path/to/scene.json`.
@@ -87,14 +89,18 @@ open. For each shot of the cut it writes a still and a clip, then joins the clip
 and the stills into a contact sheet.
 
 ```bash
-blender -b -P blender/previz.py -- examples/hall/scene_v3.json out
+blender -b -P blender/previz.py -- examples/hall/scene_v4.json out
 ```
 
 It needs Blender 4.x and `ffmpeg` on the path. Add `--stills-only` for one frame per shot.
 
 The renderer plays what the viewer plays: paths, leaning, reaching and sitting, objects that
-appear and fade in, hinged props, shaped figures and the cut list. It leaves out name tags, and
-a rigged stand-in holds its first pose.
+appear and fade in, hinged props, shaped figures, lights and the cut list. It leaves out name
+tags, and a rigged stand-in holds its first pose. A scene with lights renders in EEVEE, with
+shadows the viewer does not draw; a scene without them renders flat in Workbench.
+
+A large set takes time to build before the first frame: the hall, about 1,500 parts, takes two
+and a half minutes to build and then about 1.5 seconds a frame.
 
 ## What is in here
 
@@ -103,7 +109,9 @@ a rigged stand-in holds its first pose.
 | `viewer/index.html` | The live 3D viewer |
 | `blender/previz.py` | The headless Blender renderer |
 | `docs/scene-format.md` | The scene format, and what each tool supports |
-| `examples/hall/scene_v3.json` | The cinema hall: five shots, a folding seat, an arriving audience |
+| `examples/hall/scene_v4.json` | The cinema hall, lit: six shots, a folding seat, a head turn, the house filling |
+| `examples/hall/make_scene_v4.py` | The script that wrote version 4 from version 3's set |
+| `examples/hall/scene_v3.json` | The version before lights: five shots, evenly lit |
 | `examples/hall/scene_v1.json` | The first static version: three cameras, nothing moves |
 | `examples/hall/make_scene_v1.py` | The script that wrote version 1 |
 

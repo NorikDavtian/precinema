@@ -24,7 +24,15 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 R = spec.get("render", {})
 FPS = R.get("fps", 12)
-scene.render.engine = "BLENDER_WORKBENCH"
+LIGHTS = spec.get("lights")  # a scene with lights is lit only by them, and renders in EEVEE
+if LIGHTS:
+    try:
+        scene.render.engine = "BLENDER_EEVEE_NEXT"
+    except TypeError:
+        scene.render.engine = "BLENDER_EEVEE"
+    scene.eevee.taa_render_samples = 16
+else:
+    scene.render.engine = "BLENDER_WORKBENCH"
 scene.render.resolution_x = R.get("width", 960)
 scene.render.resolution_y = R.get("height", 540)
 scene.render.fps = FPS
@@ -38,6 +46,33 @@ sh.show_object_outline = False
 world = bpy.data.worlds.new("w")
 world.color = R.get("background", [0.02, 0.02, 0.025])
 scene.world = world
+if LIGHTS:
+    world.use_nodes = True
+    a = LIGHTS.get("ambient", 0.05)
+    world.node_tree.nodes["Background"].inputs[0].default_value = (a, a, a, 1)
+
+_mats = {}
+
+
+def material(glow=0.0, blend=False):
+    """One shared material per glow level: color and opacity come from the object's own color."""
+    key = (glow, blend)
+    if key not in _mats:
+        m = bpy.data.materials.new(f"pz{glow}{blend}")
+        if blend and hasattr(m, "surface_render_method"):
+            m.surface_render_method = "BLENDED"  # smooth see-through, for the beam
+        m.use_nodes = True
+        nt = m.node_tree
+        bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+        info = nt.nodes.new("ShaderNodeObjectInfo")
+        nt.links.new(info.outputs["Color"], bsdf.inputs["Base Color"])
+        nt.links.new(info.outputs["Alpha"], bsdf.inputs["Alpha"])
+        bsdf.inputs["Roughness"].default_value = 0.9
+        if glow:
+            nt.links.new(info.outputs["Color"], bsdf.inputs["Emission Color"])
+            bsdf.inputs["Emission Strength"].default_value = glow
+        _mats[key] = m
+    return _mats[key]
 scene.render.film_transparent = False
 scene.render.image_settings.file_format = "PNG"
 # burn the camera name, lens, frame and the shot's note into each picture
@@ -64,7 +99,7 @@ def empty(name, parent=None, loc=(0, 0, 0)):
     return e
 
 
-def mesh(op, color, loc=(0, 0, 0), parent=None, scale=None, rot=None, name=None, **kw):
+def mesh(op, color, loc=(0, 0, 0), parent=None, scale=None, rot=None, name=None, glow=0.0, **kw):
     """Add one primitive. loc, rot and scale are local to the parent."""
     op(**kw)
     o = bpy.context.object
@@ -77,11 +112,12 @@ def mesh(op, color, loc=(0, 0, 0), parent=None, scale=None, rot=None, name=None,
     if scale:
         o.scale = scale
     o.color = rgba(color)
+    o.data.materials.append(material(glow))
     return o
 
 
-def box(name, pos, size, rot=None, color=None, parent=None):
-    return mesh(bpy.ops.mesh.primitive_cube_add, color, pos, parent, size, rot, name, size=1)
+def box(name, pos, size, rot=None, color=None, parent=None, glow=0.0):
+    return mesh(bpy.ops.mesh.primitive_cube_add, color, pos, parent, size, rot, name, glow, size=1)
 
 
 def family(root):
@@ -130,10 +166,11 @@ def figure(name, o, pose, parent):
     cyl(c, 0.2 * b, 0.15 * b, 0.52, 0, 0.27, 0, up, scale=(1, 0.62, 1))
     cyl(dk, 0.15 * b, 0.16 * b, 0.16, 0, 0.9, 0, scale=(1, 0.62, 1))
     cyl(sk, 0.05, 0.05, 0.08, 0, 0.57, 0, up)
-    ico(sk, 0.115, 0, 0.72, 0, up, sub=2)
-    bx(sk, 0.04, 0.04, 0.05, 0, 0.71, -0.115, up)
+    head = empty(name + ".head", up, (0, 0, 0.6))  # the head turns on the neck
+    ico(sk, 0.115, 0, 0.12, 0, head, sub=2)
+    bx(sk, 0.04, 0.04, 0.05, 0, 0.11, -0.115, head)
     for d in (-1, 1):
-        bx(hc, 0.028, 0.02, 0.02, d * 0.042, 0.74, -0.106, up)
+        bx(hc, 0.028, 0.02, 0.02, d * 0.042, 0.14, -0.106, head)
 
     def limb(par, x, y, r, l1, l2, col):
         a = empty(name + ".limb", par, (x, 0, y))
@@ -152,17 +189,17 @@ def figure(name, o, pose, parent):
         ico(sk, 0.045, 0, -0.30, 0, j)
         arms.append((a, j))
     if o.get("hair"):
-        ico(hc, 0.127, 0, 0.765, 0.012, up, sub=2, scale=(1, 1, 0.6))
+        ico(hc, 0.127, 0, 0.165, 0.012, head, sub=2, scale=(1, 1, 0.6))
         if o["hair"] == "long":
-            bx(hc, 0.21, 0.32, 0.08, 0, 0.6, 0.1, up)
+            bx(hc, 0.21, 0.32, 0.08, 0, 0.0, 0.1, head)
         if o["hair"] == "bun":
-            ico(hc, 0.06, 0, 0.83, 0.1, up)
+            ico(hc, 0.06, 0, 0.23, 0.1, head)
     if o.get("hat") == "cap":
-        cyl(hc, 0.125, 0.128, 0.05, 0, 0.83, 0, up, n=8)
-        bx(hc, 0.17, 0.02, 0.12, 0, 0.81, -0.16, up)
+        cyl(hc, 0.125, 0.128, 0.05, 0, 0.23, 0, head, n=8)
+        bx(hc, 0.17, 0.02, 0.12, 0, 0.21, -0.16, head)
     if o.get("hat") == "brim":
-        cyl(hc, 0.11, 0.12, 0.1, 0, 0.86, 0, up, n=8)
-        cyl(hc, 0.23, 0.23, 0.015, 0, 0.81, 0, up, n=10)
+        cyl(hc, 0.11, 0.12, 0.1, 0, 0.26, 0, head, n=8)
+        cyl(hc, 0.23, 0.23, 0.015, 0, 0.21, 0, head, n=10)
     if o.get("coat") and not sit:
         cyl(c, 0.16 * b, 0.25 * b, 0.5, 0, 0.68, 0, open_=True, scale=(1, 0.7, 1))
     if sit:
@@ -171,7 +208,7 @@ def figure(name, o, pose, parent):
             a.rotation_euler.x, j.rotation_euler.x = math.pi / 2, -math.pi / 2
         for a, j in arms:
             a.rotation_euler.x, j.rotation_euler.x = 0.45, 0.7
-    return {"root": root, "legs": legs, "arms": arms, "up": up}
+    return {"root": root, "legs": legs, "arms": arms, "up": up, "head": head}
 
 
 def glb_figure(name, path, height, color, parent):
@@ -213,21 +250,24 @@ for i, o in enumerate(spec.get("objects", [])):
         arr = o.get("array", {"count": 1, "step": [0, 0, 0]})
         for n in range(arr["count"]):
             m = box(f"{name}.{n}", [o["pos"][j] + arr["step"][j] * n for j in range(3)], o["size"], o.get("rot"),
-                    o.get("color"), node)
+                    o.get("color"), node, o.get("glow", 0.0))
         if o.get("keys"):
             keyed.append((m, o, False))
     elif kind == "beam":
         a, b = Vector(o["from"]), Vector(o["to"])
         d = b - a
         node = mesh(bpy.ops.mesh.primitive_cone_add, o.get("color", [1, 0.95, 0.85, 0.15]), (a + b) / 2, name=name,
-                    vertices=24, radius1=o.get("r0", 0.1), radius2=o.get("r1", 2.0), depth=d.length)
+                    glow=o.get("glow", 0.5 if LIGHTS else 0.0), vertices=24, radius1=o.get("r0", 0.1),
+                    radius2=o.get("r1", 2.0), depth=d.length, end_fill_type="NOTHING")
         node.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
         node.display.show_shadows = False
+        node.visible_shadow = False  # the beam is light, it must not block light
+        node.data.materials[0] = material(o.get("glow", 0.5 if LIGHTS else 0.0), blend=True)
     elif kind == "figure":
         node = empty(name, loc=o["pos"])
         node.rotation_euler.z = rad(o.get("facing", 0))
         pose = o.get("pose", "stand")
-        w = {"o": o, "node": node, "limbs": None, "sit": None}
+        w = {"o": o, "node": node, "limbs": None, "sit": None, "heads": []}
         body = empty(name + ".body", node)
         if o.get("glb") and os.path.exists(o["glb"]) and pose == "stand":
             try:
@@ -237,12 +277,13 @@ for i, o in enumerate(spec.get("objects", [])):
                 block_figure(name, pose, o.get("height", 1.75), o.get("color"), body)
         else:
             f = figure(name, o, pose, body)
+            w["heads"].append(f["head"])
             if pose == "stand":
                 w["limbs"] = f
         w["body"] = family(body)
         if any(k.get("pose") == "sit" for k in o.get("path", [])):
             seat = empty(name + ".sit", node)
-            figure(name + ".s", o, "sit", seat)
+            w["heads"].append(figure(name + ".s", o, "sit", seat)["head"])
             w["sit"] = family(seat)
         walkers.append(w)
     else:
@@ -252,6 +293,28 @@ for i, o in enumerate(spec.get("objects", [])):
         timed.append((fam, o["show"], o.get("fade")))
     for m in fam:  # remember each part's own opacity, for fades
         m["alpha"] = m.color[3]
+
+if LIGHTS:  # powers are relative; these watts make power 1 read like the viewer
+    for n, l in enumerate(LIGHTS.get("list", [])):
+        kind = {"spot": "SPOT", "area": "AREA"}.get(l["kind"], "POINT")
+        data = bpy.data.lights.new(f"light{n}", kind)
+        data.color = l.get("color", [1, 1, 1])
+        power = l.get("power", 1)
+        if kind == "SPOT":
+            data.energy = power * 150000
+            data.spot_size = rad(l.get("angle", 30))
+            data.spot_blend = 0.35
+        elif kind == "AREA":
+            data.shape = "RECTANGLE"
+            data.size, data.size_y = l.get("size", [4, 4])
+            data.energy = power * 800
+        else:
+            data.energy = power * 300
+        ob = bpy.data.objects.new(f"light{n}", data)
+        scene.collection.objects.link(ob)
+        ob.location = l["pos"]
+        if l.get("look_at"):
+            ob.rotation_euler = (Vector(l["look_at"]) - Vector(l["pos"])).to_track_quat("-Z", "Y").to_euler()
 
 cams = {}
 for c in spec["cameras"]:
@@ -299,12 +362,13 @@ def act(T):
         m.rotation_euler = [rad(v) for v in mix(ra, b.get("rot") or ra, u)]
     for w in walkers:
         o, path = w["o"], w["o"].get("path")
-        moving, dist, lean, arm, down = False, 0.0, 0.0, 0.0, False
+        moving, dist, lean, arm, head, down = False, 0.0, 0.0, 0.0, 0.0, False
         if path:
             i, a, b, u = span(path, T)
             A, B = Vector(a["pos"]), Vector(b["pos"])
             lean = a.get("lean", 0) + (b.get("lean", 0) - a.get("lean", 0)) * u
             arm = a.get("arm", 0) + (b.get("arm", 0) - a.get("arm", 0)) * u
+            head = a.get("head", 0) + (b.get("head", 0) - a.get("head", 0)) * ease(u)
             dist = sum((Vector(path[j]["pos"]) - Vector(path[j + 1]["pos"])).length for j in range(i)) + (B - A).length * u
             w["node"].location = A.lerp(B, u)
             moving = 0 < u < 1 and (B - A).length > 0.01
@@ -313,6 +377,8 @@ def act(T):
             else:
                 w["node"].rotation_euler.z = rad(a["facing"] if a.get("facing") is not None else o.get("facing", 0))
             down = a.get("pose") == "sit"
+        for h in w["heads"]:
+            h.rotation_euler.z = rad(head)
         L = w["limbs"]
         if L:
             v = math.sin(dist / 1.4 * math.pi * 2) if moving else 0.0  # a stride every 1.4 m

@@ -30,8 +30,10 @@ to exist only for part of the scene, with `fade` seconds to fade in.
 | `pos`, `size`, `color` | Center, full size, color |
 | `rot` | `[x, y, z]` rotation |
 | `array` | `{count, step}`: repeat the box along a step |
+| `shape` | `cylinder` (a disc, flat along its thinnest side), `round` (a rod along y) or `nose` (a rod that tapers toward +y). Leave out for a box |
+| `cutaway` | `true` makes it see-through in "Cameras in 3D", so a wall does not hide the set. Viewer only |
 | `glow` | The box gives off its own color at this strength, such as a screen or a lamp. It does not light other things |
-| `keys` | `[{t, pos, rot}]`: move and turn over time |
+| `keys` | `[{t, pos, rot}]`: move and turn over time, eased between keys. `"linear": true` on the box keeps a steady speed |
 | `pivot` | A point the box hinges on; `keys` then only need `rot` |
 
 ### `beam`
@@ -46,7 +48,10 @@ Both the viewer and Blender draw it.
 | `pos`, `facing`, `height`, `color` | Feet position, heading (0 faces +y), height, clothing |
 | `pose` | `stand` or `sit` |
 | `build` | `slim`, `heavy`, or leave out |
-| `hair` | `short`, `long`, `bun` |
+| `hair` | `short`, `long`, `bun`, `ponytail` (swings when they walk) |
+| `face` | `true` adds eyes, brows and a mouth that can act |
+| `scarf` | `[from, to]`: a red scarf worn during that time |
+| `held` | `[{hand, size, pos, rot, color, show}]`: boxes in a hand, `r` or `l`. With the arm hanging, the hand is at about z -0.3 |
 | `hat` | `cap`, `brim` |
 | `coat` | `true` for a long coat |
 | `skin`, `hair_color` | `[r, g, b]` |
@@ -57,7 +62,17 @@ Both the viewer and Blender draw it.
 On a path, a figure turns to face where it walks unless the key sets `facing`. `pose: "sit"`
 on a key seats it from that key on. `lean` bends it forward at the hips and `arm` raises the
 right arm, both in degrees, blended between keys. `head` turns the head on the neck, in degrees,
-positive to the figure's left.
+positive to the figure's left. A change of `facing` between two keys is a smooth turn.
+
+More path keys, all blended between keys and 0 when left out:
+
+| Key | Meaning |
+| --- | --- |
+| `crouch` | 0 stands, 1 sits, anything between hovers. The feet stay put, so `pos` is the feet, about 0.42 m in front of the seat |
+| `arm`, `elbow` | Right arm raised forward, and bent, in degrees |
+| `arm2`, `elbow2` | The same for the left arm |
+| `nod`, `tilt` | Head up (positive) or down; head toward a shoulder |
+| `smile`, `brow`, `eyes`, `eyesv` | With `face`: mouth up or down, brows angry (positive) or worried, eyes sideways, eyes up. About -1 to 1 |
 
 ## Lights
 
@@ -75,6 +90,9 @@ positive to the figure's left.
 | `pos`, `look_at` | Where it is and where it aims; a point light needs only `pos` |
 | `power` | Relative brightness; 1 is a sensible start |
 | `color` | `[r, g, b]` |
+| `show` | `[from, to]`: the light is on only during that time, for a flare or a blackout |
+
+`exposure` beside `ambient` multiplies every light in the viewer only, to match a dark scene to the renderer.
 
 A scene with `lights` is lit only by them. The two tools do not match exactly: Blender renders
 real shadows and a true area light, and the viewer draws no shadows and stands an area light in
@@ -91,4 +109,35 @@ the beam's cone, or it washes over the frame.
 | `pos`, `look_at` | Where it stands and what it aims at |
 | `move` | `{seconds, pos, look_at}`: where it ends up, eased in and out |
 
+| `path` | `[{t, pos, look, lens, roll}]`: a smooth move through every key, used in place of `move`. Two equal keys in a row hold still |
+| `shake` | Handheld drift in meters, about 0.006 to 0.025 |
+
 A camera's clock starts when its shot starts in the cut.
+
+## A film
+
+A film is many scenes on one clock. `film.json` lists the shots and one or more cuts; each shot is
+its own scene file beside it, `<shot>.json`, with its clock starting at 0 and one camera. An
+optional `<shot>.jpg` is its thumbnail.
+
+```json
+{
+  "title": "No Dark",
+  "shots": {
+    "01": {"title": "The photograph", "note": "Pulls back to Mila.", "seconds": 5,
+           "camera": {"lens": 50, "pos": [0, 0, 1.6], "look_at": [0, 2, 1.6], "path": []},
+           "captions": [{"at": 1.6, "len": 2.2, "who": "Mila", "line": "You still show their films."}]}
+  },
+  "cuts": {
+    "A": {"title": "The miss", "shots": ["01", "02", "A30"]},
+    "B": {"title": "The hit", "shots": ["01", "02", "B30"]}
+  }
+}
+```
+
+Cuts can share shots, which is how two endings are compared. The viewer opens `film.json` beside
+the page, or `?scene=path/to/film.json`; a film cannot be opened by dropping the one file, since its
+shots are separate. It starts in "Cameras in 3D": every camera of the cut is a numbered body with
+its path, and the one shooting now is orange. Shots are built as they are needed, and playback
+drops frames rather than slowing down. Films are viewer-only: the Blender renderer takes one shot's
+scene file at a time. Leave `path` out of a camera that does not move.

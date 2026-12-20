@@ -98,6 +98,12 @@ aside{flex:0 0 420px;display:flex;flex-direction:column;gap:14px;position:sticky
 .addcard{height:52px;justify-content:center;gap:12px;font-size:13.5px;background:#141416;border:1px solid var(--line);color:#d4d4d6}
 .addcard b{width:30px;height:30px;border-radius:50%;background:var(--w6);display:flex;align-items:center;justify-content:center;font:400 16px var(--sans)}
 .addcard[aria-pressed="true"]{background:rgba(192,166,232,.12);border-color:rgba(192,166,232,.4);color:var(--violet)}
+[hidden]{display:none!important}#cuts:empty{display:none}#cuts{margin-top:14px}
+#cap{position:absolute;left:8%;right:8%;bottom:15%;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:3}
+#who{font:400 12px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.72);text-shadow:0 1px 6px rgba(0,0,0,.8)}
+#line{font:400 24px/1.35 var(--sans);color:#fff;text-align:center;background:rgba(0,0,0,.62);border-radius:6px;padding:6px 16px;text-shadow:0 1px 4px rgba(0,0,0,.6)}
+#chrome #cc{background:transparent;color:#85858a}#chrome #cc[aria-pressed="true"]{color:#fff}#cc span{font:600 11px/1.15 var(--mono);border:1.4px solid currentColor;border-radius:4px;padding:1px 4px}
+@media(max-width:700px){#line{font-size:14px;padding:3px 10px}#who{font-size:9px}#cap{bottom:24%;gap:3px}}
 </style>
 </head>
 <body>
@@ -107,7 +113,7 @@ aside{flex:0 0 420px;display:flex;flex-direction:column;gap:14px;position:sticky
 </header>
 <div class="page">
 <div class="col">
-<div id="stage"><div id="guides"></div><div class="stamp" id="msg"></div><div class="stamp" id="mon"></div>
+<div id="stage"><div id="guides"></div><div class="stamp" id="msg"></div><div id="cap" aria-live="polite" hidden><span id="who"></span><span id="line"></span></div><div class="stamp" id="mon"></div>
 <div id="pills"><button id="copy" type="button">Copy this camera</button><button id="copyCut" type="button">⤓ Copy the cut</button></div>
 <button id="big" type="button" aria-label="Play">▶</button>
 <div id="chrome">
@@ -117,9 +123,10 @@ aside{flex:0 0 420px;display:flex;flex-direction:column;gap:14px;position:sticky
 <button id="back" type="button" aria-label="Back one frame">‹</button>
 <button id="fwd" type="button" aria-label="Forward one frame">›</button>
 <span id="tc">0:00.0 / 0:00.0</span><span class="grow"></span>
-<button id="speed" type="button" aria-label="Playback speed">1×</button>
+<button id="cc" type="button" aria-pressed="true" aria-label="Captions" hidden><span>CC</span></button><button id="speed" type="button" aria-label="Playback speed">1×</button>
 <button id="full" type="button" aria-label="Full screen" title="Full screen">⤢</button>
 </div></div></div>
+<div class="row" id="cuts" role="group" aria-label="Cuts"></div>
 <div class="head"><div id="kick"></div><h1 id="h1">Previz</h1><div id="st2"></div><div id="st1"></div></div>
 <div class="rule"></div>
 <div class="row">
@@ -131,7 +138,7 @@ aside{flex:0 0 420px;display:flex;flex-direction:column;gap:14px;position:sticky
 <div class="row" id="cutrow"><span class="lb">Selected shot</span><button id="segDown" type="button">Shorter</button><span id="segLen">–</span><button id="segUp" type="button">Longer</button></div>
 <div id="cut" role="group" aria-label="Shots in the cut"></div>
 <div id="out" aria-live="polite"></div>
-<div class="hint">Space plays. Comma and period step a frame. 0 is the cut, 1 to 9 look through a camera, F orbits freely with a monitor of the cut. Pick a shot in the rail to jump to it and change its length; the eye on a row looks through that camera alone. [ and ] change the lens. G shows guides, N shows names, L switches the work light in a lit scene. Drop a scene file on the picture to open it.</div>
+<div class="hint">Space plays. Comma and period step a frame. 0 is the cut, 1 to 9 look through a camera, F shows every camera in the 3D set with a monitor of the cut; drag to orbit, click a camera to go to its shot. Pick a shot in the rail to jump to it and change its length; the eye on a row looks through that camera alone. [ and ] change the lens. G shows guides, N shows names, L switches the work light in a lit scene. Drop a scene file on the picture to open it.</div>
 </div>
 <aside aria-label="Shots">
 <div class="rhead"><span class="lb" id="count">Shots</span><span class="grow"></span><div class="row" id="views" role="group" aria-label="View"></div></div>
@@ -154,14 +161,18 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 stage.prepend(renderer.domElement);
 const free=new THREE.PerspectiveCamera(fov(35),ASPECT,.1,500);
 const orbit=new THREE.OrbitControls(free,renderer.domElement);
-let work,scene,spec,cams=[],helpers=[],timed=[],keyed=[],walkers=[],tags=[],namesOn=true,segs=[],rows=[],wantThumbs=false,sel=0,total=1,fps=12,view="cut",t=0,playing=true,speed=0,last=performance.now();
+let film=null,worlds=new Map(),cutName="",rig=null,lamps=[],open3d=[],ccOn=true,work,scene,spec,cams=[],helpers=[],timed=[],keyed=[],walkers=[],tags=[],namesOn=true,segs=[],rows=[],wantThumbs=false,sel=0,total=1,fps=12,view="cut",t=0,playing=true,speed=0,last=performance.now();
 
 const mat=(c,flat)=>{c=c||[.5,.5,.52,1];const a=c[3]==null?1:c[3];
   const m=new (flat?THREE.MeshBasicMaterial:THREE.MeshLambertMaterial)({color:new THREE.Color(c[0],c[1],c[2]),transparent:a<1,opacity:a,depthWrite:a>=1});
   if(flat)m.side=THREE.DoubleSide;return m};
 const turn=(m,r)=>m.rotation.set(rad(r[0]),rad(r[2]),-rad(r[1]));
-function box(pos,size,color,rot,glow){const c=color||[.5,.5,.52];
-  const m=new THREE.Mesh(new THREE.BoxGeometry(size[0],size[2],size[1]),glow?new THREE.MeshBasicMaterial({color:new THREE.Color(c[0],c[1],c[2]).multiplyScalar(glow)}):mat(color));m.position.copy(V(pos));if(rot)turn(m,rot);return m}
+function box(pos,size,color,rot,glow,shape){const c=color||[.5,.5,.52];
+  let geo;   // shape: cylinder (a disc, flat along its thinnest side), round (a rod along y), nose (a rod that tapers)
+  if(shape==="cylinder"){const ax=size.indexOf(Math.min(...size));geo=new THREE.CylinderGeometry(.5,.5,1,36);if(ax===0)geo.rotateZ(Math.PI/2);if(ax===1)geo.rotateX(Math.PI/2);geo.scale(size[0],size[2],size[1])}
+  else if(shape==="round"||shape==="nose"){geo=new THREE.CylinderGeometry(shape==="nose"?.11:.5,.5,1,20);geo.rotateX(-Math.PI/2);geo.scale(size[0],size[2],size[1])}
+  else geo=new THREE.BoxGeometry(size[0],size[2],size[1]);
+  const m=new THREE.Mesh(geo,glow>=1?new THREE.MeshBasicMaterial({color:new THREE.Color(c[0],c[1],c[2]).multiplyScalar(Math.min(glow,1.4)),transparent:c[3]!=null&&c[3]<1,opacity:c[3]==null?1:c[3]}):mat(color));if(glow&&glow<1)m.material.emissive=new THREE.Color(c[0],c[1],c[2]).multiplyScalar(glow);m.position.copy(V(pos));if(rot)turn(m,rot);return m}
 // A figure is a jointed low-poly person: build, hair, hat, coat and color tell one from another.
 function tag(text,y){const c=document.createElement("canvas");c.width=320;c.height=64;const x=c.getContext("2d");
   x.fillStyle="rgba(10,10,11,.72)";x.fillRect(0,8,320,48);x.fillStyle="#ededee";x.font="500 26px JetBrains Mono,monospace";x.textAlign="center";x.textBaseline="middle";x.fillText(text,160,33,300);
@@ -174,19 +185,28 @@ function mannequin(o){const k=(o.height||1.75)/1.75,b={slim:.85,heavy:1.28}[o.bu
   P(cyl(.2*b,.15*b,.52),c,0,.27,0,up).scale.z=.62;P(cyl(.15*b,.16*b,.16),dk,0,.9,0).scale.z=.62;
   P(cyl(.05,.05,.08),sk,0,.57,0,up);const head=new THREE.Group();head.position.y=.6;up.add(head);   // the head turns on the neck
   P(ico(.115,1),sk,0,.12,0,head);P(bx(.04,.04,.05),sk,0,.11,-.115,head);
-  [-1,1].forEach(d=>P(bx(.028,.02,.02),hc,d*.042,.14,-.106,head));
+  const face={},extra=[],red=[.8,.04,.05,al];
+  if(o.face){[-1,1].forEach(d=>{P(bx(.034,.018,.012),[.95,.94,.9,al],d*.042,.137,-.104,head);face["p"+d]=P(bx(.013,.016,.01),[.03,.03,.04,al],d*.042,.137,-.111,head);
+      face["b"+d]=P(bx(.04,.009,.016),hc,d*.043,.163,-.104,head);face["l"+d]=P(bx(.02,.009,.012),[.4,.14,.13,al],d*.026,.05,-.094,head)});
+    P(bx(.036,.009,.014),[.4,.14,.13,al],0,.05,-.097,head);Object.values(face).forEach(m=>m.userData.home=m.position.clone())}
+  else [-1,1].forEach(d=>P(bx(.028,.02,.02),hc,d*.042,.14,-.106,head));
   const limb=(par,x,y,r,l1,l2,col,end)=>{const a=new THREE.Group();a.position.set(x,y,0);par.add(a);P(cyl(r,r*.85,l1),col,0,-l1/2,0,a);
     const j=new THREE.Group();j.position.y=-l1;a.add(j);P(cyl(r*.85,r*.7,l2),col,0,-l2/2,0,j);end(j,l2);return{a,j}};
   const legs=[-1,1].map(d=>limb(root,d*.09*b,.9,.075*b,.42,.42,dk,(j,l)=>P(bx(.09,.06,.22),hc,0,-l-.03,-.05,j)));
   const arms=[-1,1].map(d=>limb(up,d*(.2*b+.05),.5,.05*b,.29,.27,c,(j,l)=>P(ico(.045),sk,0,-l-.03,0,j)));
+  let tail=null;
   if(o.hair){P(new THREE.SphereGeometry(.125,8,5,0,Math.PI*2,0,Math.PI*.5),hc,0,.13,.012,head);
-    if(o.hair==="long")P(bx(.21,.32,.08),hc,0,0,.1,head);if(o.hair==="bun")P(ico(.06),hc,0,.23,.1,head)}
+    if(o.hair==="long")P(bx(.21,.32,.08),hc,0,0,.1,head);if(o.hair==="bun")P(ico(.06),hc,0,.23,.1,head);
+    if(o.hair==="ponytail"){P(cyl(.04,.04,.035,8),[.75,.06,.07,al],0,.235,.125,head);tail=new THREE.Group();tail.position.set(0,.235,.145);head.add(tail);
+      P(ico(.062),hc,0,-.03,.02,tail);P(cyl(.06,.035,.26,7),hc,0,-.16,.035,tail);P(cyl(.035,.006,.14,7),hc,0,-.36,.035,tail)}}
+  if(o.scarf)extra.push({show:o.scarf,ms:[P(cyl(.1,.125,.1,9),red,0,.55,0,up),P(bx(.09,.34,.03),red,.06,.36,-.145,up)]});
+  (o.held||[]).forEach(h=>{const m=box(h.pos,h.size,h.color,h.rot);arms[h.hand==="r"?1:0].j.add(m);extra.push({show:h.show||[0,null],ms:[m]})});
   if(o.hat==="cap"){P(cyl(.125,.128,.05,8),hc,0,.23,0,head);P(bx(.17,.02,.12),hc,0,.21,-.16,head)}
   if(o.hat==="brim"){P(cyl(.11,.12,.1,8),hc,0,.26,0,head);P(cyl(.23,.23,.015,10),hc,0,.21,0,head)}
   if(o.coat&&!sit)P(cyl(.16*b,.25*b,.5,6,true),c,0,.68,0).scale.z=.7;
   if(sit){root.position.y=-.43*k;legs.forEach(l=>{l.a.rotation.x=Math.PI/2;l.j.rotation.x=-Math.PI/2});arms.forEach(l=>{l.a.rotation.x=.45;l.j.rotation.x=.7})}
   if(o.name&&o.label!==false)g.add(tag(o.label||o.name,(sit?1.5:1.98)*k));
-  g.userData.limbs={legs,arms,up,head};return g}
+  g.userData.limbs={legs,arms,up,head,root,tail,face,extra,k};return g}
 function standIn(o,holder,w){ // the rigged model replaces the block figure once it has loaded
   new THREE.GLTFLoader().load("standin.glb",g=>{const m=g.scene,b=new THREE.Box3().setFromObject(m),s=(o.height||1.75)/(b.max.y-b.min.y);
     const c=o.color||[.9,.9,.9];m.traverse(n=>{if(!n.isMesh)return;if(!n.geometry.attributes.normal)n.geometry.computeVertexNormals();
@@ -196,122 +216,194 @@ function standIn(o,holder,w){ // the rigged model replaces the block figure once
     if(g.animations.length){w.mixer=new THREE.AnimationMixer(m);w.mixer.clipAction(g.animations[0]).play();w.len=g.animations[0].duration}
     $("msg").textContent=""},undefined,()=>{$("msg").textContent="Stand-in model not found: showing a block figure"})}
 
-function build(s){spec=s;scene=new THREE.Scene();cams=[];helpers=[];timed=[];keyed=[];walkers=[];tags=[];sel=0;fps=(s.render&&s.render.fps)||12;$("out").textContent="";
+// fewer draws: parts that never move on their own become one mesh, colors kept on the vertices
+function fuse(){const skip=new Set([...timed.map(x=>x.node),...keyed.map(x=>x.m),...open3d]),fused=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}),groups=[],still=[];
+  walkers.forEach(w=>[w.body,w.sit].forEach(b=>b&&b.traverse(g=>{const F=g.userData.limbs&&g.userData.limbs.face;if(F)Object.values(F).forEach(m=>skip.add(m));if(g.isGroup)groups.push(g)})));
+  const ok=m=>m.isMesh&&!skip.has(m)&&m.material.type==="MeshLambertMaterial"&&!m.material.transparent&&m.material.emissive.getHex()===0&&!m.isSkinnedMesh;
+  const join=(ms,world)=>{const P=[],N=[],C=[];ms.forEach(m=>{const M=world?m.matrixWorld:(m.updateMatrix(),m.matrix),g=m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone();g.applyMatrix4(M);const c=m.material.color,n=g.attributes.position.count;
+      P.push(g.attributes.position.array);N.push(g.attributes.normal.array);for(let j=0;j<n;j++)C.push(c.r,c.g,c.b);g.dispose()});
+    const cat=a=>{const o=new Float32Array(a.reduce((x,y)=>x+y.length,0));let k=0;a.forEach(q=>{o.set(q,k);k+=q.length});return o},g=new THREE.BufferGeometry();
+    g.setAttribute("position",new THREE.BufferAttribute(cat(P),3));g.setAttribute("normal",new THREE.BufferAttribute(cat(N),3));g.setAttribute("color",new THREE.BufferAttribute(new Float32Array(C),3));return new THREE.Mesh(g,fused)};
+  groups.forEach(g=>{const ms=g.children.filter(ok);if(ms.length>1){const m=join(ms);ms.forEach(x=>{g.remove(x);x.geometry.dispose()});g.add(m)}});
+  scene.updateMatrixWorld(true);scene.children.forEach(n=>{if(n.isGroup&&!skip.has(n)&&!walkers.some(w=>w.node===n))n.children.filter(ok).forEach(m=>still.push(m))});
+  if(still.length>1){const m=join(still,true);still.forEach(x=>{x.parent.remove(x);x.geometry.dispose()});scene.add(m)}}
+const keep=()=>({scene,timed,keyed,walkers,tags,work,lamps,open3d,spec}),use=w=>({scene,timed,keyed,walkers,tags,work,lamps,open3d,spec}=w);
+const getShot=id=>{if(!film.json[id])film.json[id]=fetch(film.base+id+".json").then(r=>r.json());return film.json[id]};
+function world(id){if(film.cur===id)return true;if(worlds.has(id)){use(worlds.get(id));film.cur=id;dress();return true}
+  if(!film.wait[id])film.wait[id]=getShot(id).then(s=>{const was=film.cur&&worlds.get(film.cur),q=[cams,segs,rig];set(s);worlds.set(id,keep());[cams,segs,rig]=q;delete film.wait[id];
+    if(worlds.size>5){const old=[...worlds.keys()].find(k=>k!==id&&k!==film.cur);if(old){worlds.get(old).scene.traverse(m=>{if(m.geometry)m.geometry.dispose();if(m.material&&m.material.dispose)m.material.dispose()});worlds.delete(old)}}
+    if(was)use(was)});return false}
+function dress(){if(rig)scene.add(rig);open3d.forEach(n=>n.traverse(m=>{if(m.isMesh){m.material.transparent=view==="free";m.material.opacity=view==="free"?.1:1;m.material.depthWrite=view!=="free"}}));
+  if(film)work.visible=view==="free"||$("work").getAttribute("aria-pressed")==="true"}
+// a camera you can see: a body, a lens, two reels, its number, and the path it travels
+function numTag(x){const c=document.createElement("canvas");c.width=128;c.height=64;const q=c.getContext("2d");q.fillStyle="rgba(10,10,11,.88)";q.beginPath();q.arc(32,32,31,Math.PI/2,Math.PI*1.5);q.arc(96,32,31,-Math.PI/2,Math.PI/2);q.fill();
+  q.fillStyle="#fff";q.font="600 40px JetBrains Mono,monospace";q.textAlign="center";q.textBaseline="middle";q.fillText(x,64,34);const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false,transparent:true}));s.scale.set(.9,.45,1);s.position.y=.68;s.renderOrder=6;return s}
+function rigUp(){rig=new THREE.Group();cams.forEach((c,i)=>{const g=new THREE.Group(),m=()=>new THREE.MeshBasicMaterial({color:0xc0a6e8});
+    const add=(geo,x,y,z,rx,rz)=>{const q=new THREE.Mesh(geo,m());q.position.set(x,y,z);q.rotation.set(rx||0,0,rz||0);q.userData.cam=i;g.add(q)};
+    add(new THREE.BoxGeometry(.22,.26,.42),0,0,.25);add(new THREE.CylinderGeometry(.06,.12,.2,12),0,0,-.05,Math.PI/2);add(new THREE.CylinderGeometry(.13,.13,.07,18),0,.24,.14,0,Math.PI/2);add(new THREE.CylinderGeometry(.13,.13,.07,18),0,.24,.38,0,Math.PI/2);
+    const n=numTag(String(c.userData.tag||i+1));g.add(n);c.userData.num=n;rig.add(g);c.userData.body=g;
+    const u=c.userData,pts=[],L=u.path?u.path[u.path.length-1].t:u.move?u.move.seconds:0;for(let j=0;j<=40;j++){pose(c,L*j/40);pts.push(c.position.clone())}
+    if(L){const ln=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0xc0a6e8,transparent:true,depthTest:false}));ln.renderOrder=4;rig.add(ln);u.line=ln}
+    pose(c,0)});scene.add(rig)}
+function showRig(k){if(!rig)return;rig.visible=view==="free";if(!rig.visible)return;cams.forEach((c,i)=>{const on=segs[k]&&segs[k].i===i,u=c.userData,b=u.body;b.position.copy(c.position);b.quaternion.copy(c.quaternion);
+    const far=free.position.distanceTo(b.position),sz=Math.min(Math.max(far/16,.3),1.5)*(on?1.5:.8);b.scale.setScalar(sz);
+    b.children.forEach(m=>{if(m.isMesh){m.material.color.setHex(on?0xff7a59:0x8f7ab5);m.material.transparent=false}});u.num.visible=namesOn;u.num.material.opacity=on?1:.75;
+    if(u.line){u.line.material.color.setHex(on?0xff7a59:0xc0a6e8);u.line.material.opacity=on?1:.22}const h=helpers[i];h.visible=!!on;if(on){const e=h.camera;e.position.copy(c.position);e.quaternion.copy(c.quaternion);e.fov=c.fov;e.updateProjectionMatrix();e.updateMatrixWorld()}})}
+function openFilm(f,base){film={...f,base:base||"",json:{},wait:{},cur:null};worlds.clear();return playCut(Object.keys(f.cuts)[0])}
+async function playCut(name,at){const d=film.cuts[name];cutName=name;const s0=await getShot(d.shots[0]);
+  if(rig&&scene)scene.remove(rig);set({...s0,cameras:d.shots.map(id=>({...film.shots[id].camera,name:id,tag:id.replace(/^0/,""),title:film.shots[id].title,note:film.shots[id].note})),cut:d.shots.map(id=>({camera:id,seconds:film.shots[id].seconds}))});
+  helpers.forEach(h=>rig.add(h));worlds.set(d.shots[0],keep());film.cur=d.shots[0];$("title").textContent=film.title;free.position.copy(V([17,-21,17]));orbit.target.copy(V([0,-4.5,1.5]));orbit.update();
+  document.querySelectorAll("#cuts button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.k===name));t=at||0;setView(at==null&&!build.seen?"free":view);build.seen=1;
+  d.shots.forEach((id,j)=>setTimeout(()=>getShot(id),300+j*150))}
+function build(s,base){if(s.cuts&&s.shots){const b=$("cuts");b.textContent="";Object.keys(s.cuts).forEach(k=>{const e=document.createElement("button");e.type="button";e.dataset.k=k;e.textContent=s.cuts[k].title;e.onclick=()=>playCut(k,0);b.append(e)});return openFilm(s,base)}film=null;$("cuts").textContent="";set(s)}
+function set(s){const inner=film&&!s.cut0&&s.cameras.length===1&&cams.length>1;spec=s;scene=new THREE.Scene();lamps=[];open3d=[];timed=[];keyed=[];walkers=[];tags=[];if(!inner){cams=[];helpers=[];sel=0}fps=(s.render&&s.render.fps)||12;$("out").textContent="";
   const bg=(s.render&&s.render.background)||[.015,.014,.018];scene.background=new THREE.Color(bg[0],bg[1],bg[2]).multiplyScalar(s.lights?1:2.2);
   work=new THREE.HemisphereLight(0xffffff,0x33333a,.75);scene.add(work);const d=new THREE.DirectionalLight(0xffffff,.55);d.position.set(6,14,9);work.add(d);
   const L=s.lights;work.visible=!L;$("work").setAttribute("aria-pressed",!L);$("work").disabled=!L;
-  if(L){scene.add(new THREE.AmbientLight(0xffffff,L.ambient==null?.05:L.ambient));   // a scene with lights is lit only by them
-    (L.list||[]).forEach(l=>{const c=l.color||[1,1,1],col=new THREE.Color(c[0],c[1],c[2]),pw=l.power==null?1:l.power;let x;
+  if(L){const gain=L.exposure||1,lift=L.list&&L.list.length?(gain-1)*.07:0;scene.add(new THREE.AmbientLight(0xffffff,(L.ambient==null?.05:L.ambient)*gain+lift));   // a scene with lights is lit only by them
+    (L.list||[]).forEach(l=>{const c=l.color||[1,1,1],col=new THREE.Color(c[0],c[1],c[2]),pw=(l.power==null?1:l.power)*gain;let x;
       if(l.kind==="spot"){x=new THREE.SpotLight(col,pw*1.8,0,rad((l.angle||30)/2),.35);x.position.copy(V(l.pos));x.target.position.copy(V(l.look_at));scene.add(x.target)}
       else if(l.kind==="area"){const p=V(l.pos),t=V(l.look_at),back=Math.hypot(...(l.size||[4,4]))*.6;   // stood in for by a point set back behind the panel
         x=new THREE.PointLight(col,pw*1.5,(l.reach||45)+back,1);x.position.copy(p.add(p.clone().sub(t).normalize().multiplyScalar(back)))}
       else{x=new THREE.PointLight(col,pw*1.2,l.reach||30,1.5);x.position.copy(V(l.pos))}
-      scene.add(x)})};
+      scene.add(x);if(l.show)lamps.push({x,show:l.show,on:x.intensity})})};
   (s.objects||[]).forEach(o=>{let node;
     if(o.kind==="box"&&o.pivot){node=new THREE.Group();node.position.copy(V(o.pivot));node.add(box(o.pos.map((v,j)=>v-o.pivot[j]),o.size,o.color));if(o.rot)turn(node,o.rot);if(o.keys)keyed.push({m:node,o,hinge:1})}
-    else if(o.kind==="box"){node=new THREE.Group();const a=o.array||{count:1,step:[0,0,0]};for(let n=0;n<a.count;n++)node.add(box(o.pos.map((v,j)=>v+a.step[j]*n),o.size,o.color,o.rot,o.glow));
+    else if(o.kind==="box"){node=new THREE.Group();const a=o.array||{count:1,step:[0,0,0]};for(let n=0;n<a.count;n++)node.add(box(o.pos.map((v,j)=>v+a.step[j]*n),o.size,o.color,o.rot,o.glow,o.shape));
       if(o.keys)keyed.push({m:node.children[0],o})}
     else if(o.kind==="beam"){const a=V(o.from),b=V(o.to),dir=b.clone().sub(a),len=dir.length();
       node=new THREE.Mesh(new THREE.CylinderGeometry(o.r1||2,o.r0||.1,len,32,1,true),mat(o.color||[1,.95,.85,.15],true));
       node.position.copy(a.add(b).multiplyScalar(.5));node.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());node.renderOrder=2}
     else if(o.kind==="figure"){node=new THREE.Group();const body=new THREE.Group();body.add(mannequin(o));node.add(body);node.position.copy(V(o.pos));node.rotation.y=rad(o.facing||0);
-      const w={o,node,body};w.limbs=body.children[0].userData.limbs;walkers.push(w);
+      const w={o,node,body};w.limbs=body.children[0].userData.limbs;w.limbs.extra.forEach(x=>x.ms.forEach(m=>timed.push({node:m,show:x.show})));walkers.push(w);
       if((o.path||[]).some(k=>k.pose==="sit")){w.sit=mannequin({...o,pose:"sit"});w.sitHead=w.sit.userData.limbs.head;w.sit.visible=false;node.add(w.sit)}
       if(o.glb&&(o.pose||"stand")==="stand"){$("msg").textContent="Loading the stand-in…";standIn(o,body,w)}}
-    if(!node)return;scene.add(node);if(o.show)timed.push({node,show:o.show,fade:o.fade})});
+    if(!node)return;scene.add(node);if(o.cutaway)open3d.push(node);if(o.show)timed.push({node,show:o.show,fade:o.fade})});
+  if(film)fuse();
+  if(inner)return;
   // a wide free view of the whole set, measured before the camera wire frames are added
   const bb=new THREE.Box3().setFromObject(scene),ctr=bb.getCenter(new THREE.Vector3()),r=bb.getSize(new THREE.Vector3()).length();
   free.position.copy(ctr).add(new THREE.Vector3(r*.4,r*.35,-r*.45));orbit.target.copy(ctr);orbit.update();
-  (s.cameras||[]).forEach(c=>{const cam=new THREE.PerspectiveCamera(fov(c.lens||35),ASPECT,.1,Math.max(r*.5,12));
-    cam.userData={...c,lens:c.lens||35};cams.push(cam);const h=new THREE.CameraHelper(cam);h.visible=false;scene.add(h);helpers.push(h)});
+  (s.cameras||[]).forEach(c=>{const cam=new THREE.PerspectiveCamera(fov(c.lens||35),ASPECT,.05,Math.max(r*2,60));
+    cam.userData={...c,lens:c.lens||35};cams.push(cam);const eye=new THREE.PerspectiveCamera(cam.fov,ASPECT,.1,4.5),h=new THREE.CameraHelper(eye);h.visible=false;scene.add(h);helpers.push(h)});rigUp();
   // the cut: each camera for the length the scene file gives it (cut seconds, else its move, else 3 s)
   segs=[];if(s.cut)s.cut.forEach(c=>{const i=cams.findIndex(k=>k.userData.name===c.camera);if(i>=0)segs.push({i,len:c.seconds})});
   else cams.forEach((cam,i)=>{const c=cam.userData;segs.push({i,len:c.cut||(c.move&&c.move.seconds)||3})});retime();
   $("title").textContent=[s.film,s.scene].filter(Boolean).join(" · ")||"Previz viewer";
   const v=$("views");v.textContent="";const add=(k,l)=>{const bt=document.createElement("button");bt.type="button";bt.dataset.k=k;bt.textContent=l;bt.onclick=()=>setView(k);v.append(bt)};
-  add("cut","The cut");
-  const cb=$("cut");cb.textContent="";segs.forEach((sg,j)=>{const e=document.createElement("button");e.type="button";e.onclick=()=>{sel=j;if(view!=="cut")setView("cut");t=sg.start+1e-3;paint()};cb.append(e)});rail();paint();
+  add("cut","The cut");add("free","Cameras in 3D");
+  const cb=$("cut");cb.textContent="";segs.forEach((sg,j)=>{const e=document.createElement("button");e.type="button";e.onclick=()=>{sel=j;if(view!=="cut"&&view!=="free")setView("cut");t=sg.start+1e-3;paint()};cb.append(e)});rail();paint();
   setView("cut");if(!build.on){build.on=1;requestAnimationFrame(frame)}}
 
 const segOf=i=>segs.find(s=>s.i===i);
-const nice=n=>{const t=String(n||"").replace(/^[A-Z]_/,"").replace(/_/g," ");return t.charAt(0).toUpperCase()+t.slice(1)};
-const line=(n,note)=>{const p=String(n||"").split("_")[0]+" ";const t=String(note||"");const u=p.length===2&&t.startsWith(p)?t.slice(2).trim():t;return u.charAt(0).toUpperCase()+u.slice(1)};
+const nice=n=>{const c=cams.find(c=>c.userData.name===n);if(c&&c.userData.title)return c.userData.title;const t=String(n||"").replace(/^[A-Z]_/,"").replace(/_/g," ");return t.charAt(0).toUpperCase()+t.slice(1)};
+const line=(n,note)=>{if(film)return note||"";const p=String(n||"").split("_")[0]+" ";const t=String(note||"");const u=p.length===2&&t.startsWith(p)?t.slice(2).trim():t;return u.charAt(0).toUpperCase()+u.slice(1)};
 // the rail: one row per shot in the cut, then any camera left out of it; the thumbnail is the shot's middle frame
 function rail(){const box=$("rows");box.textContent="";rows=[];
   const mk=(i,j)=>{const e=document.createElement("div");e.className="rr";e.tabIndex=0;e.setAttribute("role","button");
     e.innerHTML=(j<0?'':'<span class="deck"></span><span class="deck"></span>')+'<div class="th"><canvas width="352" height="198"></canvas><span class="bd"></span><span class="du"></span><span class="pl">▶</span></div><div class="tx"><div class="k"></div><div class="t"></div><div class="s"></div><div class="m"><i></i><span></span></div></div><button type="button" class="solo" aria-pressed="false" title="Look through this camera alone" aria-label="Look through this camera alone">◉</button>';
-    const go=()=>{if(j<0)return setView(String(i));sel=j;if(view!=="cut")setView("cut");t=segs[j].start+1e-3;paint()};
+    const go=()=>{if(j<0)return setView(String(i));sel=j;if(view!=="cut"&&view!=="free")setView("cut");t=segs[j].start+1e-3;paint()};
     e.onclick=go;e.onkeydown=ev=>{if(ev.target===e&&(ev.key==="Enter"||ev.key===" ")){ev.preventDefault();ev.stopPropagation();go()}};
     e.querySelector(".solo").onclick=ev=>{ev.stopPropagation();setView(view===String(i)?"cut":String(i))};rows.push({e,i,j});box.append(e)};
   segs.forEach((sg,j)=>mk(sg.i,j));cams.forEach((c,i)=>{if(!segOf(i))mk(i,-1)});
   }
 function fill(){rows.forEach(r=>{const c=cams[r.i].userData,sg=r.j>=0?segs[r.j]:null,len=sg?sg.len:(c.move&&c.move.seconds)||3,q=s=>r.e.querySelector(s);
-    q(".bd").textContent=sg?"Shot "+(r.j+1):"Camera";q(".du").textContent=fmt(len);q(".k").textContent=(sg?"Shot "+(r.j+1):"Not in the cut")+" · "+c.lens+" mm";
+    q(".bd").textContent=sg?"Shot "+(r.j+1):"Camera";q(".du").textContent=fmt(len);q(".bd").textContent=c.tag?"Shot "+c.tag:q(".bd").textContent;q(".k").textContent=(sg?"Shot "+(c.tag||r.j+1):"Not in the cut")+" · "+c.lens+" mm";
     q(".t").textContent=nice(c.name);q(".s").textContent=line(c.name,c.note);q(".m span").textContent=sg?fmt(sg.start)+" to "+fmt(sg.start+len):"Look through it to try it"});
   $("count").textContent=segs.length+(segs.length===1?" shot · ":" shots · ")+fmt(total);wantThumbs=true}
-function thumbs(w,h,T,k){helpers.forEach(x=>x.visible=false);tags.forEach(x=>x.visible=false);renderer.setScissorTest(false);renderer.setViewport(0,0,w,h);
+function thumbs(w,h,T,k){if(film){rows.forEach(r=>{const im=new Image();im.onload=()=>r.e.querySelector("canvas").getContext("2d").drawImage(im,0,0,352,198);im.src=film.base+cams[r.i].userData.name+".jpg"});return}if(rig)rig.visible=false;helpers.forEach(x=>x.visible=false);tags.forEach(x=>x.visible=false);renderer.setScissorTest(false);renderer.setViewport(0,0,w,h);
   rows.forEach(r=>{const c=cams[r.i],sg=r.j>=0?segs[r.j]:null,m=c.userData.move,len=sg?sg.len:(m&&m.seconds)||3;act((sg?sg.start:0)+len/2);pose(c,len/2);
     renderer.render(scene,c);r.e.querySelector("canvas").getContext("2d").drawImage(renderer.domElement,0,0,352,198)});
-  helpers.forEach(x=>x.visible=view==="free");act(T);poseAll(T,k)}
+  act(T);poseAll(T,k)}
 const poseAll=(T,k)=>cams.forEach((c,i)=>{const sg=segs[k]&&segs[k].i===i?segs[k]:segOf(i);pose(c,T-(sg?sg.start:0))});
 function retime(){let at=0;segs.forEach(s=>{s.start=at;at+=s.len});total=at||1}
-function paint(){[...$("cut").children].forEach((e,j)=>{const sg=segs[j];e.style.flex=sg.len;e.textContent=cams[sg.i].userData.name.split("_")[0]+" "+sg.len+"s";e.classList.toggle("sel",j===sel)});$("segLen").textContent=segs[sel]?segs[sel].len+" s":"–";fill()}
-function setView(k){view=k;t=0;document.querySelectorAll("#views button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.k===k));
-  $("orbit").setAttribute("aria-pressed",k==="free");rows.forEach(r=>r.e.querySelector(".solo").setAttribute("aria-pressed",k===String(r.i)));orbit.enabled=k==="free";helpers.forEach(h=>h.visible=k==="free");
+function paint(){[...$("cut").children].forEach((e,j)=>{const sg=segs[j];e.style.flex=sg.len;e.title=nice(cams[sg.i].userData.name);e.textContent=cams[sg.i].userData.tag||cams[sg.i].userData.name.split("_")[0]+" "+sg.len+"s";e.classList.toggle("sel",j===sel)});$("segLen").textContent=segs[sel]?segs[sel].len+" s":"–";fill()}
+function setView(k){if(!(k==="cut"||k==="free")||!(view==="cut"||view==="free"))t=0;view=k;document.querySelectorAll("#views button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.k===k));
+  $("orbit").setAttribute("aria-pressed",k==="free");rows.forEach(r=>r.e.querySelector(".solo").setAttribute("aria-pressed",k===String(r.i)));orbit.enabled=k==="free";helpers.forEach(h=>h.visible=false);dress();
   const one=k!=="cut"&&k!=="free";$("lensDown").disabled=$("lensUp").disabled=!one;$("copy").disabled=k==="cut";
   $("copy").textContent=k==="free"?"Copy this view as a camera":"Copy this camera";$("mon").style.display=k==="free"?"block":"none"}
 const one=()=>view!=="cut"&&view!=="free"?cams[+view]:null;
 const win=()=>{const c=one(),sg=segOf(+view);return sg||{start:0,len:(c.userData.move&&c.userData.move.seconds)||3}};
 const span=()=>one()?win().len:total;
 const sceneTime=()=>one()?win().start+t:t;          // figures and timed objects run on the cut's clock
-function pose(cam,sec){const c=cam.userData,m=c.move;let u=m?Math.min(Math.max(sec/m.seconds,0),1):0;u=u*u*(3-2*u); // ease in and out, as Blender's keys do
+function curve(ks,f,T){let i=0;while(i<ks.length-1&&T>=ks[i+1].t)i++;const n=Math.min(i+1,ks.length-1),a=ks[i],b=ks[n],h=b.t-a.t||1,u=b.t>a.t?Math.min(Math.max((T-a.t)/h,0),1):0;
+  const same=(x,y)=>x.every((v,j)=>v===y[j]),slope=j=>{if(j<=0||j>=ks.length-1)return a[f].map(()=>0);const l=ks[j-1],r=ks[j+1];return same(ks[j][f],l[f])||same(ks[j][f],r[f])?a[f].map(()=>0):l[f].map((v,q)=>(r[f][q]-v)/(r.t-l.t))};
+  const p=slope(i),q=slope(n),u2=u*u,u3=u2*u;return a[f].map((v,j)=>(2*u3-3*u2+1)*v+(u3-2*u2+u)*h*p[j]+(3*u2-2*u3)*b[f][j]+(u3-u2)*h*q[j])}
+function posePath(cam,sec){const c=cam.userData;if(!c.keys)c.keys=c.path.map(k=>({t:k.t,pos:k.pos,look:k.look,lens:[k.lens||c.lens],roll:[k.roll||0]}));
+  let p=curve(c.keys,"pos",sec),l=curve(c.keys,"look",sec);c.now=curve(c.keys,"lens",sec)[0];const k=c.shake||0,w=(f,q)=>Math.sin(sec*f+q)+.5*Math.sin(sec*f*2.3+q*1.7);
+  if(k){p=[p[0]+k*w(3.1,0),p[1]+k*w(2.7,1.3),p[2]+k*w(3.7,2.1)];l=[l[0]+k*w(2.3,4),l[1],l[2]+k*w(2.9,5)]}
+  cam.position.copy(V(p));cam.lookAt(V(l));cam.rotateZ(rad(curve(c.keys,"roll",sec)[0]));const fv=fov(c.now);if(Math.abs(fv-cam.fov)>.01){cam.fov=fv;cam.updateProjectionMatrix()}cam.updateMatrixWorld()}
+function pose(cam,sec){if(cam.userData.path)return posePath(cam,sec);const c=cam.userData,m=c.move;let u=m?Math.min(Math.max(sec/m.seconds,0),1):0;u=u*u*(3-2*u); // ease in and out, as Blender's keys do
   const p=V(c.pos),l=V(c.look_at);if(m){p.lerp(V(m.pos||c.pos),u);l.lerp(V(m.look_at||c.look_at),u)}
   cam.position.copy(p);cam.lookAt(l);cam.updateMatrixWorld()}
 function act(T){ // who is visible and where everyone stands at scene time T
+  lamps.forEach(l=>{l.x.intensity=T>=l.show[0]&&(l.show[1]==null||T<l.show[1])?l.on:0});
   timed.forEach(x=>{x.node.visible=T>=x.show[0]&&(x.show[1]==null||T<x.show[1]);
     if(x.fade&&x.node.visible){const u=Math.min((T-x.show[0])/x.fade,1);   // arrive by fading in, never pop
       x.node.traverse(m=>{if(!m.isMesh)return;if(m.userData.op==null)m.userData.op=m.material.opacity;m.material.transparent=true;m.material.opacity=m.userData.op*u})}});
   keyed.forEach(({m,o,hinge})=>{const ks=o.keys;let i=0;while(i<ks.length-1&&T>=ks[i+1].t)i++;const a=ks[i],b=ks[Math.min(i+1,ks.length-1)];
-    let u=b.t>a.t?Math.min(Math.max((T-a.t)/(b.t-a.t),0),1):0;u=u*u*(3-2*u);const mix=(x,y)=>x.map((v,j)=>v+(y[j]-v)*u);
+    let u=b.t>a.t?Math.min(Math.max((T-a.t)/(b.t-a.t),0),1):0;if(!o.linear)u=u*u*(3-2*u);const mix=(x,y)=>x.map((v,j)=>v+(y[j]-v)*u);
     if(!hinge)m.position.copy(V(mix(a.pos||o.pos,b.pos||a.pos||o.pos)));turn(m,mix(a.rot||o.rot||[0,0,0],b.rot||a.rot||o.rot||[0,0,0]))});
-  walkers.forEach(w=>{const p=w.o.path;let moving=false,dist=0,lean=0,arm=0,head=0;
+  walkers.forEach(w=>{const p=w.o.path;let moving=false,dist=0,lean=0,arm=0,head=0,val=(k,d)=>d||0;
     if(p&&p.length){let i=0;while(i<p.length-1&&T>=p[i+1].t)i++;const a=p[i],b=p[Math.min(i+1,p.length-1)];
       const u=b.t>a.t?Math.min(Math.max((T-a.t)/(b.t-a.t),0),1):0,A=V(a.pos),B=V(b.pos);
+      {const e=u*u*(3-2*u);val=(k,d)=>{const x=a[k]==null?d||0:a[k],y=b[k]==null?d||0:b[k];return x+(y-x)*e}}
       lean=(a.lean||0)+((b.lean||0)-(a.lean||0))*u;arm=(a.arm||0)+((b.arm||0)-(a.arm||0))*u;head=(a.head||0)+((b.head||0)-(a.head||0))*u*u*(3-2*u);
       for(let j=0;j<i;j++)dist+=V(p[j].pos).distanceTo(V(p[j+1].pos));dist+=A.distanceTo(B)*u;
       w.node.position.copy(A.clone().lerp(B,u));moving=u>0&&u<1&&A.distanceTo(B)>.01;
-      const f=moving&&a.facing==null?Math.atan2(-(B.x-A.x),-(B.z-A.z)):rad(a.facing!=null?a.facing:(w.o.facing||0));w.node.rotation.y=f;if(w.sit){const down=a.pose==="sit";w.sit.visible=down;w.body.visible=!down}}
+      const f=moving&&a.facing==null?Math.atan2(-(B.x-A.x),-(B.z-A.z)):rad(a.facing!=null?(b.facing==null?a.facing:val("facing")):(w.o.facing||0));w.node.rotation.y=f;if(w.sit){const down=a.pose==="sit";w.sit.visible=down;w.body.visible=!down}}
     else moving=!!w.mixer;
-    if(w.limbs&&w.limbs.head)w.limbs.head.rotation.y=rad(head);if(w.sitHead)w.sitHead.rotation.y=rad(head);
+    if(w.limbs&&w.limbs.head)w.limbs.head.rotation.set(rad(val("nod")),rad(head),-rad(val("tilt")),"YXZ");if(w.sitHead)w.sitHead.rotation.y=rad(head);
     if(w.limbs&&w.o.pose!=="sit"){const v=moving?Math.sin(dist/1.4*Math.PI*2):0;   // a stride every 1.4 m
       w.limbs.legs.forEach((l,i)=>{const q=i?-v:v;l.a.rotation.x=q*.55;l.j.rotation.x=-Math.max(0,-q)*.8});
       w.limbs.arms.forEach((l,i)=>{const q=i?v:-v;l.a.rotation.x=q*.45;l.j.rotation.x=moving?.3:.08});
-      w.limbs.up.rotation.x=-rad(lean);if(arm){w.limbs.arms[1].a.rotation.x=rad(arm);w.limbs.arms[1].j.rotation.x=.1}}
+      w.limbs.up.rotation.x=-rad(lean);
+      const c=val("crouch"),th=c*Math.PI/2,K=w.limbs.k,a2=val("arm2"),F=w.limbs.face;   // crouch: 0 stands, 1 sits, the feet stay put
+      w.limbs.root.position.set(0,-.42*(1-Math.cos(th))*K,.42*Math.sin(th)*K);
+      if(c){w.limbs.legs.forEach(l=>{l.a.rotation.x=th;l.j.rotation.x=-th});w.limbs.arms.forEach(l=>{l.a.rotation.x=.45*c;l.j.rotation.x=.7*c})}
+      if(arm){w.limbs.arms[1].a.rotation.x=rad(arm);w.limbs.arms[1].j.rotation.x=rad(val("elbow",6))}
+      if(a2){w.limbs.arms[0].a.rotation.x=rad(a2);w.limbs.arms[0].j.rotation.x=rad(val("elbow2",6))}
+      if(w.limbs.tail)w.limbs.tail.rotation.set(moving?-.45-.12*Math.abs(v):-.12,0,moving?-.3*v:-.04*Math.sin(T*2.1));
+      if(F.p1){const sm=val("smile"),br=val("brow"),ex=val("eyes"),ey=val("eyesv");[-1,1].forEach(d=>{let q=F["l"+d],h=q.userData.home;
+        q.position.set(h.x+d*.006*Math.max(sm,0),h.y+.013*sm,h.z);q.rotation.z=d*.6*sm;q=F["b"+d];q.position.y=q.userData.home.y-.008*br;q.rotation.z=d*.45*br;
+        q=F["p"+d];h=q.userData.home;q.position.set(h.x+.009*ex,h.y+.005*ey,h.z)})}}
     if(w.mixer)w.mixer.setTime(p?(moving?(dist/1.3)%w.len:0):T%w.len)})}   // a stride every 1.3 m; standing still holds the first pose
 const fmt=s=>Math.floor(s/60)+":"+(s%60).toFixed(1).padStart(4,"0");
-const label=c=>c.name.replace(/_/g," ")+" · "+c.lens+" mm";
-function frame(now){const dt=Math.min((now-last)/1000,.1);last=now;if(playing){t+=dt*SPEEDS[speed];if(t>=span())t=0}
-  const T=sceneTime();act(T);
+const label=c=>(c.tag?"Shot "+c.tag:c.name.replace(/_/g," "))+" · "+Math.round(c.now||c.lens)+" mm";
+let slow=0;
+function frame(now){const gap=(now-last)/1000,dt=Math.min(gap,film?.5:.1);last=now;   // a film drops frames rather than slowing down
+  if(film&&!document.hidden&&gap<1){slow=slow*.9+gap*.1;if(slow>.05&&renderer.getPixelRatio()>1){renderer.setPixelRatio(1);slow=0}}   // a struggling machine gets a smaller picture
+if(playing){t+=dt*SPEEDS[speed];if(t>=span())t=0}
+  const T=sceneTime();
   const k=Math.max(0,segs.findIndex(s=>T<s.start+s.len)),cutCam=cams[segs[k]?segs[k].i:0];
+  if(film){const id=cams[segs[k].i].userData.name;if(!world(id)){if(playing)t-=dt*SPEEDS[speed];t=Math.max(t,0);$("msg").textContent="Building shot "+(cams[segs[k].i].userData.tag)+"…"}else if($("msg").textContent.startsWith("Building"))$("msg").textContent="";
+    if(film.cur===id){act(T-segs[k].start);const nx=segs[k+1];if(nx&&nx.start-T<2.5){const n=cams[nx.i].userData.name;if(!worlds.has(n))world(n)}}}else act(T);
   poseAll(T,k);
-  let cam=free;if(view==="cut")cam=cutCam;else if(one())cam=one();else helpers.forEach(h=>h.update());
+  let cam=free;if(view==="cut")cam=cutCam;else if(one())cam=one();showRig(k);if(view==="free")helpers.forEach(h=>h.visible&&h.update());
+  captions(film&&view!=="free"?film.shots[cams[segs[k].i].userData.name]:null,T-(segs[k]?segs[k].start:0));
   [...$("cut").children].forEach((e,j)=>e.classList.toggle("on",j===k));
   rows.forEach(r=>r.e.classList.toggle("on",view==="cut"?r.j===k:view===String(r.i)));
-  $("kick").textContent=view==="cut"?"The cut · shot "+(k+1)+" of "+segs.length:cam===free?"Free orbit · blocking view":"Looking through one camera";
-  $("h1").textContent=cam===free?"The set":nice(cam.userData.name);
-  $("st1").textContent=cam===free?"Every camera is a wire frame. The monitor shows what the cut sees.":line(cam.userData.name,cam.userData.note);
+  $("kick").textContent=view==="cut"?(film?film.cuts[cutName].title:"The cut")+" · shot "+(k+1)+" of "+segs.length:cam===free?"Cameras in 3D · shot "+(cutCam.userData.tag||k+1)+" is live":"Looking through one camera";
+  $("h1").textContent=cam===free?nice(cutCam.userData.name):nice(cam.userData.name);
+  $("st1").textContent=cam===free?line(cutCam.userData.name,cutCam.userData.note)+" The orange camera is shooting now and the line is its path. Click any camera to go to its shot.":line(cam.userData.name,cam.userData.note);
   $("st2").textContent=(cam===free?"Free orbit":label(cam.userData))+" · "+fmt(T);
-  $("lens").textContent=one()?one().userData.lens+" mm":"–";
+  $("cutrow").hidden=false;$("lens").textContent=one()?one().userData.lens+" mm":"–";
   const pr=renderer.getPixelRatio(),w=stage.clientWidth,h=stage.clientHeight;if(renderer.domElement.width!==Math.round(w*pr))renderer.setSize(w,h,false);if(wantThumbs&&w){wantThumbs=false;thumbs(w,h,T,k)}
   tags.forEach(x=>x.visible=namesOn&&view==="free");renderer.setScissorTest(false);renderer.setViewport(0,0,w,h);renderer.render(scene,cam);
   if(view==="free"&&cutCam){ // the monitor: what the cut shows right now
-    const mw=Math.round(w*.3),mh=Math.round(mw/ASPECT),mx=w-mw-Math.round(w*.02),my=64;$("mon").style.bottom=(my+mh+6)+"px";$("mon").style.right=(w-mx-mw)+"px";
-    helpers.forEach(x=>x.visible=false);tags.forEach(x=>x.visible=false);renderer.setScissorTest(true);renderer.setScissor(mx,my,mw,mh);renderer.setViewport(mx,my,mw,mh);
-    renderer.render(scene,cutCam);renderer.setScissorTest(false);helpers.forEach(x=>x.visible=true);$("mon").textContent="Monitor · "+label(cutCam.userData)}
+    const mw=Math.round(w*.34),mh=Math.round(mw/ASPECT),mx=w-mw-Math.round(w*.02),my=64;$("mon").style.bottom=(my+mh+6)+"px";$("mon").style.right=(w-mx-mw)+"px";
+    const wk=work.visible;if(film)work.visible=false;if(rig)rig.visible=false;helpers.forEach(h=>h.visible=false);tags.forEach(x=>x.visible=false);renderer.setScissorTest(true);renderer.setScissor(mx,my,mw,mh);renderer.setViewport(mx,my,mw,mh);
+    renderer.render(scene,cutCam);renderer.setScissorTest(false);work.visible=wk;$("mon").textContent="Monitor · "+label(cutCam.userData)}
   $("big").hidden=playing||view==="free";$("play").textContent=playing?"❚❚":"▶";$("play").setAttribute("aria-label",playing?"Pause":"Play");
   $("tc").textContent=fmt(t)+" / "+fmt(span());if(document.activeElement!==$("scrub"))$("scrub").value=Math.round(t/span()*1000);
   requestAnimationFrame(frame)}
 
+function captions(s,at){const c=ccOn&&s&&(s.captions||[]).find(c=>at>=c.at&&at<c.at+c.len);$("cap").hidden=!c;if(c&&$("line").textContent!==c.line){$("who").textContent=c.who;$("line").textContent=c.line}$("cc").hidden=!film}
+$("cc").onclick=()=>{ccOn=!ccOn;$("cc").setAttribute("aria-pressed",ccOn)};
+{let dn=null;const ray=new THREE.Raycaster();renderer.domElement.addEventListener("pointerdown",e=>{dn=[e.clientX,e.clientY]});
+ renderer.domElement.addEventListener("pointerup",e=>{if(view!=="free"||!rig||!dn||Math.hypot(e.clientX-dn[0],e.clientY-dn[1])>5)return;const b=renderer.domElement.getBoundingClientRect();
+  ray.setFromCamera({x:(e.clientX-b.left)/b.width*2-1,y:1-(e.clientY-b.top)/b.height*2},free);const h=ray.intersectObjects(rig.children.filter(c=>c.isGroup).flatMap(g=>g.children.filter(m=>m.isMesh)))[0];
+  if(h){const j=segs.findIndex(s=>s.i===h.object.userData.cam);if(j>=0){sel=j;t=segs[j].start+1e-3;paint()}}})}
 $("orbit").onclick=()=>setView(view==="free"?"cut":"free");
 $("big").onclick=()=>$("play").click();
 $("full").onclick=()=>{document.fullscreenElement?document.exitFullscreen():$("stage").requestFullscreen&&$("stage").requestFullscreen()};
@@ -319,7 +411,7 @@ const step=n=>{playing=false;$("play").textContent="Play";t=Math.min(Math.max(t+
 function lens(dir){const c=one();if(!c)return;const i=LENSES.reduce((b,v,j)=>Math.abs(v-c.userData.lens)<Math.abs(LENSES[b]-c.userData.lens)?j:b,0);
   c.userData.lens=LENSES[Math.min(Math.max(i+dir,0),LENSES.length-1)];c.fov=fov(c.userData.lens);c.updateProjectionMatrix()}
 function copyCam(){let j;if(view==="free")j={name:"new_camera",lens:35,pos:U(free.position),look_at:U(orbit.target)};
-  else{const c=one();if(!c)return;const u=c.userData;j={name:u.name,lens:u.lens,pos:u.pos,look_at:u.look_at};if(u.move)j.move=u.move;if(u.cut)j.cut=u.cut;if(u.note)j.note=u.note}
+  else{const c=one();if(!c)return;const u=c.userData;j={name:u.name,lens:u.lens,pos:u.pos,look_at:u.look_at};if(u.move)j.move=u.move;if(u.path)j.path=u.path;if(u.cut)j.cut=u.cut;if(u.note)j.note=u.note}
   const txt=JSON.stringify(j);$("out").textContent=txt;
   try{navigator.clipboard.writeText(txt).then(()=>$("msg").textContent="Copied. Paste it into the scene file's cameras.",()=>$("msg").textContent="Select the text below and copy it.")}catch(e){$("msg").textContent="Select the text below and copy it."}}
 $("play").onclick=()=>{playing=!playing;$("play").textContent=playing?"Pause":"Play"};
@@ -345,7 +437,7 @@ stage.addEventListener("dragleave",()=>stage.classList.remove("drop"));
 stage.addEventListener("drop",e=>{e.preventDefault();stage.classList.remove("drop");openFile(e.dataTransfer.files[0])});
 const pick=new URLSearchParams(location.search).get("scene");
 const load=u=>fetch(u).then(r=>{if(!r.ok)throw 0;return r.json()});
-(pick?load(pick):load("scene.json").catch(()=>load("../examples/hall/scene_v4.json"))).then(build).then(()=>{const q=new URLSearchParams(location.search),v=q.get("view");
+(pick?load(pick):load("film.json").catch(()=>load("scene.json")).catch(()=>load("../examples/hall/scene_v4.json"))).then(s=>build(s,pick?pick.replace(/[^\/]*$/,""):"")).then(()=>{const q=new URLSearchParams(location.search),v=q.get("view");
   if(v==="free"||v==="cut")setView(v);else if(v&&cams[+v-1])setView(String(+v-1));
   if(q.get("t"))t=Math.min(+q.get("t")||0,span()-1e-3);if(q.get("paused")){playing=false;$("play").textContent="Play"}}).catch(()=>{$("msg").textContent="No scene.json beside this page. Open a scene file."});
 </script>

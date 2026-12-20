@@ -9,45 +9,95 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Manrope:wght@400;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-/* Cnemai chrome: cinema black, bone controls, violet for what is live. One screen: top bar, a 16:9 stage, a transport. */
-:root{color-scheme:dark;--bg:#0a0a0b;--panel:#111113;--ink:#ededee;--soft:#85858a;--bone:#cacacb;--violet:#c0a6e8;--line:rgba(255,255,255,.1);--serif:"Instrument Serif",Georgia,serif;--sans:"Manrope",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,Menlo,monospace}
+/* The Cnemai player page: the stage with its bar and title block on the left, a rail of the shots on the right. Flat single-tone controls, violet for what is live. */
+:root{color-scheme:dark;--bg:#0a0a0b;--panel:#141416;--ink:#ededee;--soft:#85858a;--bone:#cacacb;--violet:#c0a6e8;--line:rgba(255,255,255,.1);--w6:rgba(255,255,255,.06);--serif:"Instrument Serif",Georgia,serif;--sans:"Manrope",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,Menlo,monospace}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 var(--sans);display:flex;flex-direction:column;overflow:hidden}
-header{display:flex;align-items:baseline;gap:14px;padding:10px 16px;border-bottom:1px solid var(--line);flex:none;flex-wrap:wrap}
-header b{font:400 24px var(--serif)}
-.lb{font:500 11px var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--soft)}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 var(--sans)}
+header{display:flex;align-items:center;gap:14px;padding:12px 24px;border-bottom:1px solid var(--line);flex-wrap:wrap;position:sticky;top:0;background:var(--bg);z-index:5}
+header b{font:400 24px/1 var(--serif)}
+.lb{font:400 9.5px var(--mono);text-transform:uppercase;letter-spacing:.12em;color:#7d7d83}
 .grow{flex:1}
-button,.file{font:600 13px var(--sans);color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:7px;padding:6px 12px;cursor:pointer;white-space:nowrap}
-button:hover,.file:hover{border-color:var(--bone)}
-button[aria-pressed="true"]{background:var(--bone);color:#101012;border-color:var(--bone)}
-button:disabled{opacity:.35;cursor:default;border-color:var(--line)}
-button:focus-visible,.file:focus-within,input:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
+button,.file{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 12px;border:none;border-radius:7px;background:var(--w6);color:#cfcfd1;font:500 12.5px var(--sans);cursor:pointer;white-space:nowrap}
+button:hover,.file:hover{background:rgba(255,255,255,.1);color:#f2f2f3}
+button[aria-pressed="true"],#play{background:var(--bone);color:#101012}
+button:disabled{opacity:.35;cursor:default;background:var(--w6);color:#cfcfd1}
+button:focus-visible,.file:focus-within,input:focus-visible,.rr:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
 .file input{position:absolute;opacity:0;width:1px;height:1px}
-main{flex:1;min-height:0;display:grid;place-items:center;padding:12px 16px;container-type:size;background:radial-gradient(900px 500px at 80% -10%,rgba(255,255,255,.04),transparent 60%)}
-#stage{position:relative;aspect-ratio:16/9;width:min(100cqw,100cqh*16/9);border:1px solid rgba(255,255,255,.16);border-radius:7px;overflow:hidden;background:#040405}
-#stage.drop{border-color:var(--violet)}
+.page{display:flex;gap:28px;align-items:flex-start;padding:20px 24px 40px;max-width:1720px;margin:0 auto}
+.col{flex:1 1 0;display:flex;flex-direction:column;gap:12px}
+#stage{position:relative;aspect-ratio:16/9;width:100%;border-radius:9px;overflow:hidden;background:#040405}
+#stage.drop{outline:2px solid var(--violet)}
 #stage canvas{display:block;width:100%;height:100%}
-.stamp{position:absolute;left:10px;font:400 12px var(--mono);color:var(--ink);background:rgba(0,0,0,.5);padding:2px 7px;border-radius:4px;pointer-events:none}
-#st1{top:10px}#st2{bottom:10px}
-#msg{right:10px;top:10px;left:auto;color:var(--violet)}
-#mon{right:calc(2% + 4px);bottom:calc(2% + 30% + 6px);left:auto;display:none}
+.stamp{position:absolute;font:400 11px var(--mono);color:var(--ink);background:rgba(10,10,11,.72);padding:2px 7px;border-radius:4px;pointer-events:none}
+#msg{right:10px;top:10px;color:var(--violet)}#msg:empty{display:none}
+#mon{right:calc(2% + 4px);bottom:calc(2% + 30% + 6px);display:none}
 #guides{position:absolute;inset:0;pointer-events:none;display:none;background:
  linear-gradient(to right,transparent calc(33.33% - .5px),rgba(255,255,255,.28) 0,rgba(255,255,255,.28) calc(33.33% + .5px),transparent 0,transparent calc(66.66% - .5px),rgba(255,255,255,.28) 0,rgba(255,255,255,.28) calc(66.66% + .5px),transparent 0),
  linear-gradient(to bottom,transparent calc(33.33% - .5px),rgba(255,255,255,.28) 0,rgba(255,255,255,.28) calc(33.33% + .5px),transparent 0,transparent calc(66.66% - .5px),rgba(255,255,255,.28) 0,rgba(255,255,255,.28) calc(66.66% + .5px),transparent 0)}
 #guides::after{content:"";position:absolute;inset:5%;border:1px dashed rgba(192,166,232,.5)}
-footer{flex:none;border-top:1px solid var(--line);padding:10px 16px 12px;display:grid;gap:9px}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 #scrub{flex:1;min-width:140px;accent-color:var(--bone)}
-#tc{font:400 13px var(--mono);font-variant-numeric:tabular-nums;min-width:8.5em;text-align:right}
+#tc{font:400 10.5px var(--mono);font-variant-numeric:tabular-nums;color:#7d7d83;min-width:10em;text-align:right}
 #cut{display:flex;gap:2px}
-#cut button{padding:3px 6px;font:500 11px var(--mono);border-radius:4px;background:#1c1b20;border-color:transparent;color:var(--soft);overflow:hidden;text-overflow:ellipsis}
+#cut button{height:22px;padding:0 6px;font:500 10px var(--mono);border-radius:4px;background:var(--w6);color:var(--soft);overflow:hidden;text-overflow:ellipsis;justify-content:center}
 #cut button.on{background:var(--violet);color:#101012}
-#cut button.sel{border-color:var(--bone)}
-#lens{font:400 13px var(--mono);min-width:4.5em;text-align:center}
-#out{font:400 12px var(--mono);color:var(--violet);background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:8px 10px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:5.5em;overflow:auto;user-select:all}
+#cut button.sel{box-shadow:inset 0 0 0 1px var(--bone)}
+.head{display:flex;flex-direction:column;gap:7px;margin:6px 0 4px}
+#kick{font:400 9.5px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--violet)}
+h1{font:400 30px/1.05 var(--serif);margin:0;color:#f4f4f5}
+#st1{font-size:13.5px;color:#cbc1b4}#st1:empty{display:none}
+#st2{font:400 11px var(--mono);color:#7d7d83}
+.rule{height:1px;background:var(--line);margin:6px 0}
+#lens,#segLen{font:400 12px var(--mono);min-width:4.5em;text-align:center;color:#dadadc}
+#out{font:400 12px var(--mono);color:var(--violet);background:var(--panel);border-radius:7px;padding:8px 10px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:7em;overflow:auto;user-select:all}
 #out:empty{display:none}
-.hint{color:var(--soft);font-size:12px}
+.hint{color:var(--soft);font-size:12px;max-width:70ch}
+/* the rail */
+aside{flex:0 0 420px;display:flex;flex-direction:column;gap:14px;position:sticky;top:76px;max-height:calc(100vh - 96px);overflow:auto;padding:2px}
+.rhead{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#rows{display:flex;flex-direction:column;gap:14px}
+.rr{position:relative;display:flex;gap:12px;border-radius:7px;cursor:pointer}
+.rr:hover{background:rgba(255,255,255,.04)}
+.rr.on{background:rgba(255,255,255,.08)}
+.th{position:relative;flex:0 0 176px;width:176px;aspect-ratio:16/9;border-radius:7px;overflow:hidden;background:#111114}
+.th canvas{display:block;width:100%;height:100%}
+.bd,.du{position:absolute;font:400 8.5px var(--mono);color:#fff;background:rgba(0,0,0,.72);padding:2px 5px;border-radius:3px;letter-spacing:.06em}
+.bd{top:6px;left:6px;text-transform:uppercase}.du{bottom:6px;right:6px;font-size:9.5px;font-weight:500}
+.rr.on .bd{color:var(--violet);font-weight:600}
+.tx{flex:1;display:flex;flex-direction:column;justify-content:center;padding:4px 34px 4px 0}
+.tx .k{font:400 9px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--violet);margin-bottom:4px}
+.tx .t{font-size:13.5px;font-weight:500;color:#e7ddcd;line-height:1.25}
+.tx .s{font-size:12.5px;color:#949496;margin-top:4px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tx .m{display:flex;align-items:center;gap:5px;font-size:10.5px;color:#949496;margin-top:4px}
+.tx .m i{width:6px;height:6px;border-radius:50%;background:#787880;flex:none}
+.rr.on .tx .m i{background:var(--violet)}
+.solo{position:absolute;top:5px;right:6px;width:24px;height:24px;padding:0;justify-content:center;background:transparent;color:#9a9a9d;font-size:13px}
+@media(max-width:1000px){.page{flex-direction:column;gap:22px}aside{flex:none;width:100%;position:static;max-height:none}}
+/* the player's own chrome, over the picture, as in the app */
+#chrome{position:absolute;left:0;right:0;bottom:0;padding:30px 14px 8px;background:linear-gradient(to top,rgba(0,0,0,.82),rgba(0,0,0,0));display:grid;gap:2px}
+#scrub{width:100%;margin:0 0 2px;height:4px;accent-color:#fff}
+#chrome .row{gap:4px;flex-wrap:nowrap}
+#chrome button{background:transparent;color:#fff;height:30px;padding:0 9px;font-size:13px}
+#chrome button:hover{background:rgba(255,255,255,.12)}
+#chrome #play{font-size:13px;width:34px;justify-content:center;padding:0}
+#chrome #tc{font-size:12px;color:#e7e7e9;text-align:left;margin-left:4px}
+#big{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:66px;height:66px;border-radius:50%;justify-content:center;padding:0;background:rgba(8,8,9,.45);border:.5px solid rgba(255,255,255,.4);color:#fff;font-size:22px}
+#big:hover{background:rgba(8,8,9,.65)}
+#pills{position:absolute;top:10px;right:10px;display:flex;gap:8px}
+#pills button{height:26px;padding:0 10px;font:400 11px var(--mono);background:rgba(10,10,11,.72);color:#dadadc;border-radius:5px}
+#pills button:disabled{display:none}
+#msg{left:10px;top:10px;right:auto}
+#mon{bottom:calc(2% + 30% + 6px)}
+[hidden]{display:none!important}
+.kick{font:400 9.5px var(--mono);letter-spacing:.12em;text-transform:uppercase}
+.rr{margin-top:8px}
+.rr .deck{position:absolute;left:14px;width:148px;top:-8px;height:16px;border-radius:7px;background:#3a3a3e}
+.rr .deck+.deck{left:8px;width:160px;top:-4px;background:#55555a}
+.th{z-index:1}
+.th .pl{position:absolute;left:7px;bottom:7px;width:22px;height:22px;border-radius:50%;background:rgba(8,8,9,.5);border:.5px solid rgba(255,255,255,.35);display:flex;align-items:center;justify-content:center;font-size:8px;color:#fff;padding-left:2px}
+.addcard{height:52px;justify-content:center;gap:12px;font-size:13.5px;background:#141416;border:1px solid var(--line);color:#d4d4d6}
+.addcard b{width:30px;height:30px;border-radius:50%;background:var(--w6);display:flex;align-items:center;justify-content:center;font:400 16px var(--sans)}
+.addcard[aria-pressed="true"]{background:rgba(192,166,232,.12);border-color:rgba(192,166,232,.4);color:var(--violet)}
 </style>
 </head>
 <body>
@@ -55,30 +105,40 @@ footer{flex:none;border-top:1px solid var(--line);padding:10px 16px 12px;display
 <b>Cnemai</b><span class="lb" id="title">Previz viewer</span><span class="grow"></span>
 <label class="file">Open a scene file<input type="file" id="file" accept=".json,application/json"></label>
 </header>
-<main><div id="stage"><div id="guides"></div><div class="stamp" id="st1"></div><div class="stamp" id="st2"></div><div class="stamp" id="msg"></div><div class="stamp" id="mon"></div></div></main>
-<footer>
-<div class="row" id="views" role="group" aria-label="View"></div>
-<div id="cut" role="group" aria-label="Shots in the cut"></div>
+<div class="page">
+<div class="col">
+<div id="stage"><div id="guides"></div><div class="stamp" id="msg"></div><div class="stamp" id="mon"></div>
+<div id="pills"><button id="copy" type="button">Copy this camera</button><button id="copyCut" type="button">⤓ Copy the cut</button></div>
+<button id="big" type="button" aria-label="Play">▶</button>
+<div id="chrome">
+<input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Time">
 <div class="row">
 <button id="play" type="button">Pause</button>
-<button id="back" type="button" aria-label="Back one frame">‹ Frame</button>
-<button id="fwd" type="button" aria-label="Forward one frame">Frame ›</button>
-<input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Time">
-<span id="tc">0:00.0 / 0:00.0</span>
+<button id="back" type="button" aria-label="Back one frame">‹</button>
+<button id="fwd" type="button" aria-label="Forward one frame">›</button>
+<span id="tc">0:00.0 / 0:00.0</span><span class="grow"></span>
 <button id="speed" type="button" aria-label="Playback speed">1×</button>
-</div>
+<button id="full" type="button" aria-label="Full screen" title="Full screen">⤢</button>
+</div></div></div>
+<div class="head"><div id="kick"></div><h1 id="h1">Previz</h1><div id="st2"></div><div id="st1"></div></div>
+<div class="rule"></div>
 <div class="row">
 <span class="lb">Lens</span><button id="lensDown" type="button" aria-label="Wider lens">Wider</button><span id="lens">–</span><button id="lensUp" type="button" aria-label="Longer lens">Longer</button>
 <button id="grid" type="button" aria-pressed="false">Frame guides</button>
 <button id="names" type="button" aria-pressed="true">Names in free orbit</button>
 <button id="work" type="button" aria-pressed="true">Work light</button>
-<span class="grow"></span>
-<button id="copy" type="button">Copy this camera</button>
 </div>
-<div class="row" id="cutrow"><span class="lb">Selected shot</span><button id="segDown" type="button">Shorter</button><span id="segLen" style="font:400 13px var(--mono);min-width:4.5em;text-align:center">–</span><button id="segUp" type="button">Longer</button><span class="grow"></span><button id="copyCut" type="button">Copy the cut</button></div>
+<div class="row" id="cutrow"><span class="lb">Selected shot</span><button id="segDown" type="button">Shorter</button><span id="segLen">–</span><button id="segUp" type="button">Longer</button></div>
+<div id="cut" role="group" aria-label="Shots in the cut"></div>
 <div id="out" aria-live="polite"></div>
-<div class="hint">Space plays. Comma and period step a frame. 0 is the cut, 1 to 9 look through a camera, F orbits freely with a monitor of the cut. Pick a shot in the bar to jump to it and change its length. [ and ] change the lens. G shows guides, N shows names, L switches the work light in a lit scene. Drop a scene file on the picture to open it.</div>
-</footer>
+<div class="hint">Space plays. Comma and period step a frame. 0 is the cut, 1 to 9 look through a camera, F orbits freely with a monitor of the cut. Pick a shot in the rail to jump to it and change its length; the eye on a row looks through that camera alone. [ and ] change the lens. G shows guides, N shows names, L switches the work light in a lit scene. Drop a scene file on the picture to open it.</div>
+</div>
+<aside aria-label="Shots">
+<div class="rhead"><span class="lb" id="count">Shots</span><span class="grow"></span><div class="row" id="views" role="group" aria-label="View"></div></div>
+<div id="rows"></div>
+<button type="button" class="addcard" id="orbit" aria-pressed="false"><b>✥</b>Free orbit · Block the set</button>
+</aside>
+</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
@@ -94,7 +154,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 stage.prepend(renderer.domElement);
 const free=new THREE.PerspectiveCamera(fov(35),ASPECT,.1,500);
 const orbit=new THREE.OrbitControls(free,renderer.domElement);
-let work,scene,spec,cams=[],helpers=[],timed=[],keyed=[],walkers=[],tags=[],namesOn=true,segs=[],sel=0,total=1,fps=12,view="cut",t=0,playing=true,speed=0,last=performance.now();
+let work,scene,spec,cams=[],helpers=[],timed=[],keyed=[],walkers=[],tags=[],namesOn=true,segs=[],rows=[],wantThumbs=false,sel=0,total=1,fps=12,view="cut",t=0,playing=true,speed=0,last=performance.now();
 
 const mat=(c,flat)=>{c=c||[.5,.5,.52,1];const a=c[3]==null?1:c[3];
   const m=new (flat?THREE.MeshBasicMaterial:THREE.MeshLambertMaterial)({color:new THREE.Color(c[0],c[1],c[2]),transparent:a<1,opacity:a,depthWrite:a>=1});
@@ -169,15 +229,35 @@ function build(s){spec=s;scene=new THREE.Scene();cams=[];helpers=[];timed=[];key
   else cams.forEach((cam,i)=>{const c=cam.userData;segs.push({i,len:c.cut||(c.move&&c.move.seconds)||3})});retime();
   $("title").textContent=[s.film,s.scene].filter(Boolean).join(" · ")||"Previz viewer";
   const v=$("views");v.textContent="";const add=(k,l)=>{const bt=document.createElement("button");bt.type="button";bt.dataset.k=k;bt.textContent=l;bt.onclick=()=>setView(k);v.append(bt)};
-  add("cut","The cut");cams.forEach((c,i)=>add(String(i),c.userData.name.replace(/_/g," ")));add("free","Free orbit");
-  const cb=$("cut");cb.textContent="";segs.forEach((sg,j)=>{const e=document.createElement("button");e.type="button";e.onclick=()=>{sel=j;if(view!=="cut")setView("cut");t=sg.start+1e-3;paint()};cb.append(e)});paint();
+  add("cut","The cut");
+  const cb=$("cut");cb.textContent="";segs.forEach((sg,j)=>{const e=document.createElement("button");e.type="button";e.onclick=()=>{sel=j;if(view!=="cut")setView("cut");t=sg.start+1e-3;paint()};cb.append(e)});rail();paint();
   setView("cut");if(!build.on){build.on=1;requestAnimationFrame(frame)}}
 
 const segOf=i=>segs.find(s=>s.i===i);
+const nice=n=>{const t=String(n||"").replace(/^[A-Z]_/,"").replace(/_/g," ");return t.charAt(0).toUpperCase()+t.slice(1)};
+const line=(n,note)=>{const p=String(n||"").split("_")[0]+" ";const t=String(note||"");const u=p.length===2&&t.startsWith(p)?t.slice(2).trim():t;return u.charAt(0).toUpperCase()+u.slice(1)};
+// the rail: one row per shot in the cut, then any camera left out of it; the thumbnail is the shot's middle frame
+function rail(){const box=$("rows");box.textContent="";rows=[];
+  const mk=(i,j)=>{const e=document.createElement("div");e.className="rr";e.tabIndex=0;e.setAttribute("role","button");
+    e.innerHTML=(j<0?'':'<span class="deck"></span><span class="deck"></span>')+'<div class="th"><canvas width="352" height="198"></canvas><span class="bd"></span><span class="du"></span><span class="pl">▶</span></div><div class="tx"><div class="k"></div><div class="t"></div><div class="s"></div><div class="m"><i></i><span></span></div></div><button type="button" class="solo" aria-pressed="false" title="Look through this camera alone" aria-label="Look through this camera alone">◉</button>';
+    const go=()=>{if(j<0)return setView(String(i));sel=j;if(view!=="cut")setView("cut");t=segs[j].start+1e-3;paint()};
+    e.onclick=go;e.onkeydown=ev=>{if(ev.target===e&&(ev.key==="Enter"||ev.key===" ")){ev.preventDefault();ev.stopPropagation();go()}};
+    e.querySelector(".solo").onclick=ev=>{ev.stopPropagation();setView(view===String(i)?"cut":String(i))};rows.push({e,i,j});box.append(e)};
+  segs.forEach((sg,j)=>mk(sg.i,j));cams.forEach((c,i)=>{if(!segOf(i))mk(i,-1)});
+  }
+function fill(){rows.forEach(r=>{const c=cams[r.i].userData,sg=r.j>=0?segs[r.j]:null,len=sg?sg.len:(c.move&&c.move.seconds)||3,q=s=>r.e.querySelector(s);
+    q(".bd").textContent=sg?"Shot "+(r.j+1):"Camera";q(".du").textContent=fmt(len);q(".k").textContent=(sg?"Shot "+(r.j+1):"Not in the cut")+" · "+c.lens+" mm";
+    q(".t").textContent=nice(c.name);q(".s").textContent=line(c.name,c.note);q(".m span").textContent=sg?fmt(sg.start)+" to "+fmt(sg.start+len):"Look through it to try it"});
+  $("count").textContent=segs.length+(segs.length===1?" shot · ":" shots · ")+fmt(total);wantThumbs=true}
+function thumbs(w,h,T,k){helpers.forEach(x=>x.visible=false);tags.forEach(x=>x.visible=false);renderer.setScissorTest(false);renderer.setViewport(0,0,w,h);
+  rows.forEach(r=>{const c=cams[r.i],sg=r.j>=0?segs[r.j]:null,m=c.userData.move,len=sg?sg.len:(m&&m.seconds)||3;act((sg?sg.start:0)+len/2);pose(c,len/2);
+    renderer.render(scene,c);r.e.querySelector("canvas").getContext("2d").drawImage(renderer.domElement,0,0,352,198)});
+  helpers.forEach(x=>x.visible=view==="free");act(T);poseAll(T,k)}
+const poseAll=(T,k)=>cams.forEach((c,i)=>{const sg=segs[k]&&segs[k].i===i?segs[k]:segOf(i);pose(c,T-(sg?sg.start:0))});
 function retime(){let at=0;segs.forEach(s=>{s.start=at;at+=s.len});total=at||1}
-function paint(){[...$("cut").children].forEach((e,j)=>{const sg=segs[j];e.style.flex=sg.len;e.textContent=cams[sg.i].userData.name.split("_")[0]+" "+sg.len+"s";e.classList.toggle("sel",j===sel)});$("segLen").textContent=segs[sel]?segs[sel].len+" s":"–"}
+function paint(){[...$("cut").children].forEach((e,j)=>{const sg=segs[j];e.style.flex=sg.len;e.textContent=cams[sg.i].userData.name.split("_")[0]+" "+sg.len+"s";e.classList.toggle("sel",j===sel)});$("segLen").textContent=segs[sel]?segs[sel].len+" s":"–";fill()}
 function setView(k){view=k;t=0;document.querySelectorAll("#views button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.k===k));
-  orbit.enabled=k==="free";helpers.forEach(h=>h.visible=k==="free");
+  $("orbit").setAttribute("aria-pressed",k==="free");rows.forEach(r=>r.e.querySelector(".solo").setAttribute("aria-pressed",k===String(r.i)));orbit.enabled=k==="free";helpers.forEach(h=>h.visible=k==="free");
   const one=k!=="cut"&&k!=="free";$("lensDown").disabled=$("lensUp").disabled=!one;$("copy").disabled=k==="cut";
   $("copy").textContent=k==="free"?"Copy this view as a camera":"Copy this camera";$("mon").style.display=k==="free"?"block":"none"}
 const one=()=>view!=="cut"&&view!=="free"?cams[+view]:null;
@@ -213,21 +293,28 @@ const label=c=>c.name.replace(/_/g," ")+" · "+c.lens+" mm";
 function frame(now){const dt=Math.min((now-last)/1000,.1);last=now;if(playing){t+=dt*SPEEDS[speed];if(t>=span())t=0}
   const T=sceneTime();act(T);
   const k=Math.max(0,segs.findIndex(s=>T<s.start+s.len)),cutCam=cams[segs[k]?segs[k].i:0];
-  cams.forEach((c,i)=>{const sg=segs[k]&&segs[k].i===i?segs[k]:segOf(i);pose(c,T-(sg?sg.start:0))});
+  poseAll(T,k);
   let cam=free;if(view==="cut")cam=cutCam;else if(one())cam=one();else helpers.forEach(h=>h.update());
   [...$("cut").children].forEach((e,j)=>e.classList.toggle("on",j===k));
-  $("st1").textContent=cam===free?"Free orbit: every camera is a wire frame":(cam.userData.note||label(cam.userData));
+  rows.forEach(r=>r.e.classList.toggle("on",view==="cut"?r.j===k:view===String(r.i)));
+  $("kick").textContent=view==="cut"?"The cut · shot "+(k+1)+" of "+segs.length:cam===free?"Free orbit · blocking view":"Looking through one camera";
+  $("h1").textContent=cam===free?"The set":nice(cam.userData.name);
+  $("st1").textContent=cam===free?"Every camera is a wire frame. The monitor shows what the cut sees.":line(cam.userData.name,cam.userData.note);
   $("st2").textContent=(cam===free?"Free orbit":label(cam.userData))+" · "+fmt(T);
   $("lens").textContent=one()?one().userData.lens+" mm":"–";
-  const pr=renderer.getPixelRatio(),w=stage.clientWidth,h=stage.clientHeight;if(renderer.domElement.width!==Math.round(w*pr))renderer.setSize(w,h,false);
+  const pr=renderer.getPixelRatio(),w=stage.clientWidth,h=stage.clientHeight;if(renderer.domElement.width!==Math.round(w*pr))renderer.setSize(w,h,false);if(wantThumbs&&w){wantThumbs=false;thumbs(w,h,T,k)}
   tags.forEach(x=>x.visible=namesOn&&view==="free");renderer.setScissorTest(false);renderer.setViewport(0,0,w,h);renderer.render(scene,cam);
   if(view==="free"&&cutCam){ // the monitor: what the cut shows right now
-    const mw=Math.round(w*.3),mh=Math.round(mw/ASPECT),mx=w-mw-Math.round(w*.02),my=Math.round(h*.02);
+    const mw=Math.round(w*.3),mh=Math.round(mw/ASPECT),mx=w-mw-Math.round(w*.02),my=64;$("mon").style.bottom=(my+mh+6)+"px";$("mon").style.right=(w-mx-mw)+"px";
     helpers.forEach(x=>x.visible=false);tags.forEach(x=>x.visible=false);renderer.setScissorTest(true);renderer.setScissor(mx,my,mw,mh);renderer.setViewport(mx,my,mw,mh);
     renderer.render(scene,cutCam);renderer.setScissorTest(false);helpers.forEach(x=>x.visible=true);$("mon").textContent="Monitor · "+label(cutCam.userData)}
+  $("big").hidden=playing||view==="free";$("play").textContent=playing?"❚❚":"▶";$("play").setAttribute("aria-label",playing?"Pause":"Play");
   $("tc").textContent=fmt(t)+" / "+fmt(span());if(document.activeElement!==$("scrub"))$("scrub").value=Math.round(t/span()*1000);
   requestAnimationFrame(frame)}
 
+$("orbit").onclick=()=>setView(view==="free"?"cut":"free");
+$("big").onclick=()=>$("play").click();
+$("full").onclick=()=>{document.fullscreenElement?document.exitFullscreen():$("stage").requestFullscreen&&$("stage").requestFullscreen()};
 const step=n=>{playing=false;$("play").textContent="Play";t=Math.min(Math.max(t+n/fps,0),span()-1e-3)};
 function lens(dir){const c=one();if(!c)return;const i=LENSES.reduce((b,v,j)=>Math.abs(v-c.userData.lens)<Math.abs(LENSES[b]-c.userData.lens)?j:b,0);
   c.userData.lens=LENSES[Math.min(Math.max(i+dir,0),LENSES.length-1)];c.fov=fov(c.userData.lens);c.updateProjectionMatrix()}

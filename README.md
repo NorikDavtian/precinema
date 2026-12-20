@@ -36,6 +36,7 @@ There is nothing to install and nothing to build: the viewer is one HTML file.
 - **Retime the cut.** Pick a shot in the bar, make it shorter or longer, copy the cut list.
 - **Find a new angle.** Fly to it in free orbit and copy the view as a camera.
 - **Light it.** A scene with lights is lit only by them; `L` switches on a work light to block by.
+- **Watch it like a film.** The viewer is laid out as the Cnemai player page: the picture with its controls on it, and a rail of the shots, each with a thumbnail, lens, note and time. Pick a row to jump to the shot.
 - **Step by frame**, slow down to quarter speed, switch on thirds and a safe area.
 - **Link to a moment:** `?view=free&t=12.6&paused=1` opens that view at that second.
 

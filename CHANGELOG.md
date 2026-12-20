@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Lights: a scene can carry an ambient level and spot, area and point lights, and any box can glow. The viewer gets a work light (`L`); the Blender renderer switches to EEVEE for a lit scene. Figures can turn their head on a path. The hall example is restaged as cut v4, with the script that wrote it.
+
 ## 2026-12-19
 
 - The Blender renderer plays what the viewer plays: paths, lean, reach and sit, timed appearance and fades, hinged props, shaped figures and the cut list (#3). It now writes one still and one clip per shot, named `NN_<camera>`, plus `cut.mp4`. The viewer keeps a seated figure's legs bent. The repo is renamed Precinema.

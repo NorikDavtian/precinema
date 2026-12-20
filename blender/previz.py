@@ -11,7 +11,7 @@ Out, per shot of the cut: NN_<camera>.png (the shot's middle frame) and NN_<came
 then cut.mp4 (every shot joined) and sheet.png (every still in a row).
 """
 import bpy, json, math, os, shutil, subprocess, sys
-from mathutils import Vector
+from mathutils import Quaternion, Vector
 
 argv = sys.argv[sys.argv.index("--") + 1:]
 scene_path, out_dir = argv[0], argv[1]
@@ -30,7 +30,7 @@ if LIGHTS:
         scene.render.engine = "BLENDER_EEVEE_NEXT"
     except TypeError:
         scene.render.engine = "BLENDER_EEVEE"
-    scene.eevee.taa_render_samples = 16
+    scene.eevee.taa_render_samples = int(os.environ.get("SAMPLES", "16"))
 else:
     scene.render.engine = "BLENDER_WORKBENCH"
 scene.render.resolution_x = R.get("width", 960)
@@ -99,12 +99,20 @@ def empty(name, parent=None, loc=(0, 0, 0)):
     return e
 
 
+_prims = {}
+
+
 def mesh(op, color, loc=(0, 0, 0), parent=None, scale=None, rot=None, name=None, glow=0.0, **kw):
     """Add one primitive. loc, rot and scale are local to the parent."""
-    op(**kw)
-    o = bpy.context.object
-    if name:
-        o.name = name
+    k = (op.idname(), tuple(sorted(kw.items())))
+    if k not in _prims:  # build each shape once; operators get slower as the set grows
+        op(**kw)
+        tmp = bpy.context.object
+        _prims[k] = tmp.data.copy()
+        bpy.data.objects.remove(tmp)
+    data = _prims[k].copy()
+    o = bpy.data.objects.new(name or "m", data)
+    scene.collection.objects.link(o)
     o.parent = parent
     o.location = loc
     if rot:
@@ -116,7 +124,22 @@ def mesh(op, color, loc=(0, 0, 0), parent=None, scale=None, rot=None, name=None,
     return o
 
 
-def box(name, pos, size, rot=None, color=None, parent=None, glow=0.0):
+def box(name, pos, size, rot=None, color=None, parent=None, glow=0.0, shape=None):
+    if shape == "cylinder":
+        o = mesh(bpy.ops.mesh.primitive_cylinder_add, color, pos, parent, None, rot, name, glow, vertices=48, radius=0.5, depth=1)
+        ax = min(range(3), key=lambda i: size[i])
+        for v in o.data.vertices:
+            x, y, z = v.co
+            q = [(z, x, y), (y, z, x), (x, y, z)][ax]
+            v.co = [q[i] * size[i] for i in range(3)]
+        return o
+    if shape in ("round", "nose"):  # a rod along y; "nose" tapers forward
+        o = mesh(bpy.ops.mesh.primitive_cylinder_add, color, pos, parent, None, rot, name, glow, vertices=20, radius=0.5, depth=1)
+        for v in o.data.vertices:
+            x, y, z = v.co
+            t = 0.22 if shape == "nose" and z > 0 else 1.0
+            v.co = [x * size[0] * t, z * size[1], -y * size[2] * t]
+        return o
     return mesh(bpy.ops.mesh.primitive_cube_add, color, pos, parent, size, rot, name, glow, size=1)
 
 
@@ -169,8 +192,19 @@ def figure(name, o, pose, parent):
     head = empty(name + ".head", up, (0, 0, 0.6))  # the head turns on the neck
     ico(sk, 0.115, 0, 0.12, 0, head, sub=2)
     bx(sk, 0.04, 0.04, 0.05, 0, 0.11, -0.115, head)
-    for d in (-1, 1):
-        bx(hc, 0.028, 0.02, 0.02, d * 0.042, 0.14, -0.106, head)
+    face = {}
+    if o.get("face"):
+        for d in (-1, 1):
+            bx([0.95, 0.94, 0.9, al], 0.034, 0.018, 0.012, d * 0.042, 0.137, -0.104, head)
+            face[f"pupil{d}"] = bx([0.03, 0.03, 0.04, al], 0.013, 0.016, 0.01, d * 0.042, 0.137, -0.111, head)
+            face[f"brow{d}"] = bx(hc, 0.04, 0.009, 0.016, d * 0.043, 0.163, -0.104, head)
+            face[f"lip{d}"] = bx([0.4, 0.14, 0.13, al], 0.02, 0.009, 0.012, d * 0.026, 0.05, -0.094, head)
+        bx([0.4, 0.14, 0.13, al], 0.036, 0.009, 0.014, 0, 0.05, -0.097, head)
+        for m in face.values():
+            m["home"] = list(m.location)
+    else:
+        for d in (-1, 1):
+            bx(hc, 0.028, 0.02, 0.02, d * 0.042, 0.14, -0.106, head)
 
     def limb(par, x, y, r, l1, l2, col):
         a = empty(name + ".limb", par, (x, 0, y))
@@ -188,10 +222,23 @@ def figure(name, o, pose, parent):
         a, j = limb(up, d * (0.2 * b + 0.05), 0.5, 0.05 * b, 0.29, 0.27, c)
         ico(sk, 0.045, 0, -0.30, 0, j)
         arms.append((a, j))
+    extra = []  # (meshes, show): a scarf at the neck, things held in a hand
+    red = [0.8, 0.04, 0.05, al]
+    if o.get("scarf"):
+        extra.append(([cyl(red, 0.1, 0.125, 0.1, 0, 0.55, 0, up, n=9), bx(red, 0.09, 0.34, 0.03, 0.06, 0.36, -0.145, up)], o["scarf"]))
+    for h in o.get("held", []):  # {hand: r|l, size, pos, color, show}; the arm points down its own -z
+        j = arms[1 if h["hand"] == "r" else 0][1]
+        extra.append(([box(name + ".held", h["pos"], h["size"], h.get("rot"), h["color"], j)], h.get("show", [0, None])))
     if o.get("hair"):
         ico(hc, 0.127, 0, 0.165, 0.012, head, sub=2, scale=(1, 1, 0.6))
         if o["hair"] == "long":
             bx(hc, 0.21, 0.32, 0.08, 0, 0.0, 0.1, head)
+        if o["hair"] == "ponytail":  # tied high at the back, hanging free; act() swings it
+            cyl([0.75, 0.06, 0.07, al], 0.04, 0.04, 0.035, 0, 0.235, 0.125, head, n=8)
+            tail = empty(name + ".tail", head, (0, -0.145, 0.235))
+            ico(hc, 0.062, 0, -0.03, 0.02, tail, scale=(1, 1.1, 1))
+            cyl(hc, 0.06, 0.035, 0.26, 0, -0.16, 0.035, tail, n=7)
+            cyl(hc, 0.035, 0.006, 0.14, 0, -0.36, 0.035, tail, n=7)
         if o["hair"] == "bun":
             ico(hc, 0.06, 0, 0.23, 0.1, head)
     if o.get("hat") == "cap":
@@ -208,7 +255,7 @@ def figure(name, o, pose, parent):
             a.rotation_euler.x, j.rotation_euler.x = math.pi / 2, -math.pi / 2
         for a, j in arms:
             a.rotation_euler.x, j.rotation_euler.x = 0.45, 0.7
-    return {"root": root, "legs": legs, "arms": arms, "up": up, "head": head}
+    return {"root": root, "legs": legs, "arms": arms, "up": up, "head": head, "tail": bpy.data.objects.get(name + ".tail"), "face": face, "extra": extra, "k": k}
 
 
 def glb_figure(name, path, height, color, parent):
@@ -235,7 +282,7 @@ def glb_figure(name, path, height, color, parent):
 
 
 # ---- build the set
-timed, keyed, walkers = [], [], []
+timed, keyed, walkers, lamps = [], [], [], []
 for i, o in enumerate(spec.get("objects", [])):
     kind, name = o["kind"], o.get("name", f"{o['kind']}{i}")
     if kind == "box" and o.get("pivot"):
@@ -250,7 +297,7 @@ for i, o in enumerate(spec.get("objects", [])):
         arr = o.get("array", {"count": 1, "step": [0, 0, 0]})
         for n in range(arr["count"]):
             m = box(f"{name}.{n}", [o["pos"][j] + arr["step"][j] * n for j in range(3)], o["size"], o.get("rot"),
-                    o.get("color"), node, o.get("glow", 0.0))
+                    o.get("color"), node, o.get("glow", 0.0), o.get("shape"))
         if o.get("keys"):
             keyed.append((m, o, False))
     elif kind == "beam":
@@ -280,6 +327,8 @@ for i, o in enumerate(spec.get("objects", [])):
             w["heads"].append(f["head"])
             if pose == "stand":
                 w["limbs"] = f
+            for ms, sh in f["extra"]:
+                timed.append((ms, sh, None))
         w["body"] = family(body)
         if any(k.get("pose") == "sit" for k in o.get("path", [])):
             seat = empty(name + ".sit", node)
@@ -313,6 +362,8 @@ if LIGHTS:  # powers are relative; these watts make power 1 read like the viewer
         ob = bpy.data.objects.new(f"light{n}", data)
         scene.collection.objects.link(ob)
         ob.location = l["pos"]
+        if l.get("show"):
+            lamps.append((ob, l["show"]))
         if l.get("look_at"):
             ob.rotation_euler = (Vector(l["look_at"]) - Vector(l["pos"])).to_track_quat("-Z", "Y").to_euler()
 
@@ -352,9 +403,11 @@ def act(T):
         for m in fam:
             seen[m.name] = on
             m.color[3] = m["alpha"] * u
+    for ob, show in lamps:  # a light can be switched: show = [from, to]
+        ob.hide_render = not (T >= show[0] and (show[1] is None or T < show[1]))
     for m, o, hinge in keyed:
         _, a, b, u = span(o["keys"], T)
-        u = ease(u)
+        u = u if o.get("linear") else ease(u)
         if not hinge:
             pa = a.get("pos", o["pos"])
             m.location = mix(pa, b.get("pos", pa), u)
@@ -363,9 +416,11 @@ def act(T):
     for w in walkers:
         o, path = w["o"], w["o"].get("path")
         moving, dist, lean, arm, head, down = False, 0.0, 0.0, 0.0, 0.0, False
+        val = lambda key, d=0.0: d
         if path:
             i, a, b, u = span(path, T)
             A, B = Vector(a["pos"]), Vector(b["pos"])
+            val = lambda key, d=0.0, a=a, b=b, u=ease(u): a.get(key, d) + (b.get(key, d) - a.get(key, d)) * u
             lean = a.get("lean", 0) + (b.get("lean", 0) - a.get("lean", 0)) * u
             arm = a.get("arm", 0) + (b.get("arm", 0) - a.get("arm", 0)) * u
             head = a.get("head", 0) + (b.get("head", 0) - a.get("head", 0)) * ease(u)
@@ -375,10 +430,12 @@ def act(T):
             if moving and a.get("facing") is None:
                 w["node"].rotation_euler.z = math.atan2(-(B.x - A.x), B.y - A.y)  # face where it walks
             else:
-                w["node"].rotation_euler.z = rad(a["facing"] if a.get("facing") is not None else o.get("facing", 0))
+                fa = a["facing"] if a.get("facing") is not None else o.get("facing", 0)
+                fb = b.get("facing")
+                w["node"].rotation_euler.z = rad(fa if fb is None else fa + (fb - fa) * ease(u))  # turn, do not snap
             down = a.get("pose") == "sit"
-        for h in w["heads"]:
-            h.rotation_euler.z = rad(head)
+        for h in w["heads"]:  # nod: + looks up. tilt: + toward the figure's right shoulder
+            h.rotation_euler = (rad(val("nod")), rad(val("tilt")), rad(head))
         L = w["limbs"]
         if L:
             v = math.sin(dist / 1.4 * math.pi * 2) if moving else 0.0  # a stride every 1.4 m
@@ -389,8 +446,34 @@ def act(T):
                 q = v if n else -v
                 a_.rotation_euler.x, j_.rotation_euler.x = q * 0.45, (0.3 if moving else 0.08)
             L["up"].rotation_euler.x = -rad(lean)
+            if L.get("tail"):  # lifts behind her when she walks, sways with the stride
+                L["tail"].rotation_euler = (-0.45 - 0.12 * abs(v) if moving else -0.12, 0.0, 0.0)
+                L["tail"].rotation_euler.y = 0.3 * v if moving else 0.04 * math.sin(T * 2.1)
             if arm:
-                L["arms"][1][0].rotation_euler.x, L["arms"][1][1].rotation_euler.x = rad(arm), 0.1
+                L["arms"][1][0].rotation_euler.x, L["arms"][1][1].rotation_euler.x = rad(arm), rad(val("elbow", 6))
+            if val("arm2"):
+                L["arms"][0][0].rotation_euler.x, L["arms"][0][1].rotation_euler.x = rad(val("arm2")), rad(val("elbow2", 6))
+            c = val("crouch")  # 0 stands, 1 sits, anything between hovers; the feet stay where they are
+            th, k = c * math.pi / 2, L["k"]
+            L["root"].location = (0, -0.42 * math.sin(th) * k, -0.42 * (1 - math.cos(th)) * k)
+            if c:
+                for a_, j_ in L["legs"]:
+                    a_.rotation_euler.x, j_.rotation_euler.x = th, -th
+                for n, (a_, j_) in enumerate(L["arms"]):
+                    if not (arm if n else val("arm2")):
+                        a_.rotation_euler.x, j_.rotation_euler.x = 0.45 * c, 0.7 * c
+            F = L["face"]
+            if F:
+                sm, br, ex, ey = val("smile"), val("brow"), val("eyes"), val("eyesv")
+                for d in (-1, 1):
+                    q = F[f"lip{d}"]; h = q["home"]
+                    q.location = (h[0] + d * 0.006 * max(sm, 0), h[1], h[2] + 0.013 * sm)
+                    q.rotation_euler.y = -d * 0.6 * sm
+                    q = F[f"brow{d}"]; h = q["home"]
+                    q.location.z = h[2] - 0.008 * br
+                    q.rotation_euler.y = -d * 0.45 * br
+                    q = F[f"pupil{d}"]; h = q["home"]
+                    q.location = (h[0] + 0.009 * ex, h[1], h[2] + 0.005 * ey)
         if w["sit"]:
             for m in w["body"]:
                 seen[m.name] = seen.get(m.name, True) and not down
@@ -400,13 +483,44 @@ def act(T):
         bpy.data.objects[name].hide_render = not on
 
 
+def curve(keys, f, T):
+    """A smooth pass through the keys (Catmull-Rom by time): the camera never stops at a key unless two keys match."""
+    i, a, b, u = span(keys, T)
+    p1, p2 = a[f], b[f]
+    h = (b["t"] - a["t"]) or 1.0
+    def slope(j):
+        if j <= 0 or j >= len(keys) - 1:
+            return [0.0] * len(p1)
+        l, r = keys[j - 1], keys[j + 1]
+        if keys[j][f] == l[f] or keys[j][f] == r[f]:  # a hold starts or ends here
+            return [0.0] * len(p1)
+        return [(y - x) / (r["t"] - l["t"]) for x, y in zip(l[f], r[f])]
+    m1, m2 = slope(i), slope(min(i + 1, len(keys) - 1))
+    h00, h10, h01, h11 = 2*u**3 - 3*u**2 + 1, u**3 - 2*u**2 + u, -2*u**3 + 3*u**2, u**3 - u**2
+    return [h00*x + h10*h*mx + h01*y + h11*h*my for x, y, mx, my in zip(p1, p2, m1, m2)]
+
+
 def aim(cam, c, sec):
-    m = c.get("move")
-    u = ease(clamp(sec / m["seconds"])) if m else 0.0
-    pos = mix(c["pos"], m.get("pos", c["pos"]), u) if m else c["pos"]
-    look = mix(c["look_at"], m.get("look_at", c["look_at"]), u) if m else c["look_at"]
+    """camera.path = [{t, pos, look, lens?, roll?}]: dolly, track, crane, orbit, zoom. shake = handheld, in meters."""
+    if c.get("path"):
+        keys = [{"t": k["t"], "pos": k["pos"], "look": k["look"], "lens": [k.get("lens", c.get("lens", 35))], "roll": [k.get("roll", 0)]} for k in c["path"]]
+        pos, look = curve(keys, "pos", sec), curve(keys, "look", sec)
+        cam.data.lens = curve(keys, "lens", sec)[0]
+        roll = curve(keys, "roll", sec)[0]
+    else:
+        m = c.get("move")
+        u = ease(clamp(sec / m["seconds"])) if m else 0.0
+        pos = mix(c["pos"], m.get("pos", c["pos"]), u) if m else c["pos"]
+        look = mix(c["look_at"], m.get("look_at", c["look_at"]), u) if m else c["look_at"]
+        roll = 0
+    k = c.get("shake", 0)
+    if k:
+        w = lambda f, q: math.sin(sec * f + q) + 0.5 * math.sin(sec * f * 2.3 + q * 1.7)
+        pos = [pos[0] + k * w(3.1, 0), pos[1] + k * w(2.7, 1.3), pos[2] + k * w(3.7, 2.1)]
+        look = [look[0] + k * w(2.3, 4), look[1], look[2] + k * w(2.9, 5)]
     cam.location = pos
-    cam.rotation_euler = (Vector(look) - Vector(pos)).to_track_quat("-Z", "Y").to_euler()
+    q = (Vector(look) - Vector(pos)).to_track_quat("-Z", "Y")
+    cam.rotation_euler = (q @ Quaternion((0, 0, 1), rad(roll))).to_euler()
 
 
 def ffmpeg(*args):
@@ -427,13 +541,20 @@ for n, (cam_name, seconds) in enumerate(shots, 1):
     scene.camera = cam
     scene.render.stamp_note_text = c.get("note", "")
     shot_dir = os.path.join(frames_dir, tag)
-    for f in ([count // 2] if stills_only else range(count)):
+    probe = [int(count * 0.06), count // 2, count - 1] if "--probe" in argv else None
+    for f in (probe or ([count // 2] if stills_only else range(count))):
         act(start + f / FPS)
         aim(cam, c, f / FPS)
         scene.frame_set(frame_no + f + 1)
         scene.render.filepath = os.path.join(shot_dir, f"{f:04d}.png")
         bpy.ops.render.render(write_still=True)
     still = os.path.join(out_dir, tag + ".png")
+    if probe:
+        args = []
+        for f in probe:
+            args += ["-i", os.path.join(shot_dir, f"{f:04d}.png")]
+        ffmpeg(*args, "-filter_complex", "hstack=inputs=3,scale=1440:-1", still)
+        continue
     shutil.copy(os.path.join(shot_dir, f"{count // 2:04d}.png"), still)  # the still is the shot's middle frame
     stills.append(still)
     if not stills_only:

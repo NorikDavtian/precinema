@@ -30,8 +30,11 @@ There is nothing to install and nothing to build: the viewer is one HTML file.
 
 - **Watch the cut.** Shots play in order at the lengths the scene file gives them.
 - **Look through any camera** at its real focal length, on a 36 mm sensor.
-- **Orbit the set freely** with every camera drawn as a wire frame, and a monitor in the corner
-  showing what the cut sees at that moment.
+- **See every camera in the set.** "Cameras in 3D" shows each one as a numbered body with the path
+  it travels. The one shooting now is orange, and a monitor in the corner shows what it sees. Click a
+  camera to go to its shot.
+- **Play a whole film.** A film file joins many scenes into one or more cuts, with captions, so two
+  endings can be compared.
 - **Try a lens.** Step from 14 to 135 mm and see the frame change.
 - **Retime the cut.** Pick a shot in the bar, make it shorter or longer, copy the cut list.
 - **Find a new angle.** Fly to it in free orbit and copy the view as a camera.
@@ -75,13 +78,19 @@ an agent stages it, and everyone looks at the same set before a render is ordere
 | `,` and `.` | One frame back, one frame forward |
 | `0` | The cut |
 | `1` to `9` | Look through that camera |
-| `F` | Free orbit with the monitor |
+| `F` | Cameras in 3D, with the monitor |
 | `[` and `]` | Wider lens, longer lens |
 | `G` | Frame guides |
 | `L` | Work light, in a scene with lights |
 | `N` | Name tags |
 
 Drop a scene file on the picture to open it, or pass `?scene=path/to/scene.json`.
+
+## The crew
+
+Open this repo in Claude Code and the crew is there as skills. `film-crew` runs the meetings and calls
+the roles in order; each role, such as `crew-director` or `crew-previz-artist`, owns one document and
+one kind of decision. They are instructions only: no role renders or spends by itself.
 
 ## Stills and clips, when you need files
 
@@ -109,6 +118,7 @@ and a half minutes to build and then about 1.5 seconds a frame.
 |---|---|
 | `viewer/index.html` | The live 3D viewer |
 | `blender/previz.py` | The headless Blender renderer |
+| `.claude/skills/` | The film crew as skills: 28 roles, and `film-crew`, which runs them |
 | `docs/scene-format.md` | The scene format, and what each tool supports |
 | `examples/hall/scene_v4.json` | The cinema hall, lit: six shots, a folding seat, a head turn, the house filling |
 | `examples/hall/make_scene_v4.py` | The script that wrote version 4 from version 3's set |
@@ -124,7 +134,6 @@ kept in this repo.
 
 ## Rough edges
 
-- A figure snaps from standing to seated, and turns in one frame.
-- Figures cannot bend their knees while standing, so a low reach stops short.
+- `pose: "sit"` snaps from standing to seated; use `crouch` for a figure that sits down on camera.
 - Camera moves ease the way Blender's do, but the match is approximate.
 - The viewer loads three.js from a CDN, so it needs a network connection.

@@ -142,3 +142,26 @@ its path, and the one shooting now is orange. Shots are built as they are needed
 drops frames rather than slowing down. Films are viewer-only: the Blender renderer takes one shot's
 scene file at a time. Leave `path` out of a camera that does not move. A film sets its frame with
 `"aspect": "21:9"` beside `title`; it holds for every shot, and the shots' own `aspect` is not read.
+
+### Music
+
+`music` in `film.json` is one list for every cut. A cue starts on a shot, so it plays in each cut that
+has the shot and moves with it when a shot is made longer or shorter.
+
+```json
+"music": [
+  {"src": "music/wait.mp3", "shot": "10", "stop": {"B27": 1.42, "S24": 0.95}},
+  {"src": "music/loss.mp3", "shot": "C36", "at": 1}
+]
+```
+
+| Field | Meaning |
+|---|---|
+| `src` | The audio file, relative to `film.json`. MP3 plays everywhere |
+| `shot` | The shot it starts on. A cut without that shot does not play the cue |
+| `at` | Seconds into that shot, 0 if left out |
+| `stop` | `{shot: seconds}`: where it is cut dead. The first one reached in the cut counts; without any it plays to the end of the file |
+
+Cues may overlap. Trim, level and fade the file itself; the viewer plays it as it is. The browser
+allows no sound before the first click or key. Music plays at normal speed only, is silent while
+paused or while a shot is being built, and is viewer-only: the Blender renderer writes silent clips.

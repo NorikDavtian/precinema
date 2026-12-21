@@ -1,4 +1,4 @@
-"""Endings C (the general dies) and D (the general escapes). Shared S24 to S32, then C33 to C38 or D33 to D38."""
+"""Endings C (the general dies) and D (the general escapes). Shared S24 to S32, then C33 to C39 or D33 to D39."""
 exec(open("make3.py").read()); exec(open("gun.py").read())
 base_put = put
 def put(id_, sec, o, L, path, ex=2.4, **k):
@@ -153,6 +153,12 @@ o, L = hall([act("Anton", ANTON, [(0, AE, 0, {"nod": -18, "arm": 4}), (1.5, AE, 
 F, FL = flames(4, .8, grow=1.0)
 put("C38", 4, o + holes(18) + F + fin(0), L + FL, [(0, (0, -.4, 3.0), (0, 13, 3.6), 32), (4, (0, -5.6, 3.6), (0, 13, 3.7), 34)], ex=2)
 
+# C39 after FIN: the reel runs out and there is no dark. The fire takes the whole screen and the camera zooms out up the aisle
+REEL = 2.4                                                  # the projector goes out; the hall stays lit
+o, L = hall([act("Anton", ANTON, [(0, AE, 0, {"nod": 12, "arm": 4}), (6, AE, 0)], held=[dict(hand="r", size=[.07, .05, .5], pos=[0, 0, -.52], color=RED), dict(hand="r", size=[.14, .05, .16], pos=[.03, 0, -.36], color=RED)])], [], sec=6, proj=0.0, lit=[[0, REEL]])
+F, _ = flames(6, 1.0); Z, ZL = blaze(6)
+put("C39", 6, o + holes(18) + F + fin(0) + Z, L + ZL, [(0, (0, -5.6, 3.6), (0, 13, 3.7), 34), (6, (0, -12.6, 5.7), (0, 13, 3.5), 26)], ex=2)
+
 # ---------- D: the general escapes
 g, grip, ang, ts = crank_gun(3, ()); OUT = [0, 2.0]
 o, L = room(sec=3, proj=0.0, lit=[[0, 2.0]])
@@ -191,4 +197,8 @@ put("D37", 4, o, L + flare(2.0, (-1.2, -14.2, 4.6), .07) + [pt((-1.5, -14.8, 4.9
 
 g, grip, ang, ts = crank_gun(4, (), angf=lambda t: dw(t * .8)); o, L = room(sec=4, proj=0.0); F, FL = flames(4, .85, grow=1.0)
 put("D38", 4, o + g + holes(18) + F + fin(0), L + FL + [pt((-1.4, -14.9, 4.9), .05, None, WARM)], [(0, (-.75, -15.5, 4.75), (-.65, -13.4, 4.15), 30), (1.2, (-.72, -15.2, 4.72), (-.6, -10, 4.15), 30), (2.6, (-.55, -13.4, 4.6), (-.2, 13, 4.2), 34), (4, (-.4, -10.5, 4.5), (0, 13, 4.1), 44)], ex=2.4)
+
+# D39 after FIN: the same fire with nobody left to see it. Zooms out from where D38 stopped, over the empty rows
+o, L = room(sec=6, proj=0.0, lit=[[0, REEL]]); F, _ = flames(6, 1.0); Z, ZL = blaze(6)
+put("D39", 6, o + holes(18) + F + fin(0) + Z, L + ZL, [(0, (-.4, -10.5, 4.5), (0, 13, 4.1), 44), (6, (0, -12.6, 5.7), (0, 13, 3.5), 26)], ex=2.4)
 json.dump(SEC, open("scenes3/seconds.json", "w")); print("C", sum(SEC[k] for k in SEC if k[0] in "SC"), "D", sum(SEC[k] for k in SEC if k[0] in "SD"))

@@ -9,8 +9,9 @@ cut("dread", "Dark Times.mp3", 2, 36, "volume=-2dB,afade=t=in:d=1.5")
 cut("wait", "The Escalation.mp3", 170.15, 83, "volume='if(lt(t,30.6),2.5,1)':eval=frame,afade=t=in:d=1.5")
 # the shootout: thins when the gun stops and Mila sees him (11 s in)
 cut("shootout", "Iron Horse.mp3", 0, 20, "volume='if(lt(t,10.8),1,if(lt(t,11.8),1-0.5*(t-10.8),0.5))':eval=frame")
-cut("loss", "Lost Time.mp3", 0, 10, "afade=t=in:d=0.8,afade=t=out:st=7:d=3")
-cut("release", "Promises to Keep.mp3", 0, 9.5, "volume=3dB,alimiter=limit=0.9,afade=t=in:d=0.3,afade=t=out:st=7:d=2.5")
+# the last cue of C and of D runs on under the shot after FIN (C39, D39: 6 s) and fades with it
+cut("loss", "Lost Time.mp3", 0, 16, "afade=t=in:d=0.8,afade=t=out:st=12:d=4")
+cut("release", "Promises to Keep.mp3", 0, 15.5, "volume=3dB,alimiter=limit=0.9,afade=t=in:d=0.3,afade=t=out:st=12:d=3.5")
 f = json.load(open("film/film.json"))
 f["music"] = [
  dict(src="music/dread.mp3", shot="01", stop={"08": 2.6}),                          # dies with the light

@@ -17,7 +17,20 @@ No video is rendered to look at it. Nothing is paid for. Change a number and rel
 
 ## Install
 
-### 1. Run the previz
+### With an agent: one line
+
+Add Precinema and the film crew to Claude Code as a plugin:
+
+```text
+/plugin install film-crew --marketplace NorikDavtian/precinema
+```
+
+Then ask it to open the previz. The `precinema` skill, the concept illustrator's and storyboard artist's
+tool, clones this repo if it isn't there, serves the viewer and gives you the link. The plugin also brings
+the crew: 28 roles, and `film-crew` to run them. Already in this repo? Open it in Claude Code, and the
+skills are there.
+
+### By hand
 
 Nothing to build: the viewer is one HTML file. Clone the repo and serve it:
 
@@ -30,17 +43,6 @@ Then open:
 
 - <http://127.0.0.1:8792/viewer/> for the cinema hall example
 - <http://127.0.0.1:8792/films/no-dark/player/> for the whole film, Dark Times
-
-### 2. Add the crew skills
-
-Add the film crew (28 roles, `film-crew` to run them, and `precinema` for the tool)
-to your own agent as a Claude Code plugin:
-
-```text
-/plugin install film-crew --marketplace NorikDavtian/precinema
-```
-
-Or open this repo in Claude Code, and the crew is already there as skills.
 
 ## A whole film: Dark Times
 

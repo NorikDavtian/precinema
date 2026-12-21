@@ -15,6 +15,10 @@ No video is rendered to look at it. Nothing is paid for. Change a number and rel
 | ![Tomas walks down the aisle under the beam](docs/img/walk.png) | ![The close shot: he turns his head as a guest arrives behind him](docs/img/face.png) |
 | Shot B: he walks toward a 50 mm lens, the beam over his head | Shot E: he hears a seat fold behind him and looks |
 
+## A whole film: No Dark
+
+[`films/no-dark/`](films/no-dark/) is a four-ending thriller made entirely this way: 60 shots, four cuts of about two and a half minutes, camera moves, lights, captions and a score, all from data. Open <http://127.0.0.1:8792/films/no-dark/player/> once the server below is running. Why we think this is the next wave: [Code to video](docs/code-to-video.md).
+
 ## Thirty seconds to a scene
 
 ```bash
@@ -88,7 +92,13 @@ Drop a scene file on the picture to open it, or pass `?scene=path/to/scene.json`
 
 ## The crew
 
-Open this repo in Claude Code and the crew is there as skills. `film-crew` runs the meetings and calls
+Install the crew into your own agent as a Claude Code plugin:
+
+```text
+/plugin install film-crew --marketplace NorikDavtian/precinema
+```
+
+Or open this repo in Claude Code and the crew is there as skills. `film-crew` runs the meetings and calls
 the roles in order; each role, such as `crew-director` or `crew-previz-artist`, owns one document and
 one kind of decision. They are instructions only: no role renders or spends by itself.
 
@@ -118,7 +128,10 @@ and a half minutes to build and then about 1.5 seconds a frame.
 |---|---|
 | `viewer/index.html` | The live 3D viewer |
 | `blender/previz.py` | The headless Blender renderer |
-| `.claude/skills/` | The film crew as skills: 28 roles, and `film-crew`, which runs them |
+| `plugin/skills/` | The film crew as skills: 28 roles, `film-crew`, which runs them, and `precinema`. `.claude/skills` links here |
+| `.claude-plugin/marketplace.json`, `plugin/.claude-plugin/plugin.json` | The plugin that installs them |
+| `films/no-dark/` | A whole film: generators, 63 scene files, the player with four endings, the music and its credits |
+| `docs/code-to-video.md` | The post: code to video, and the architecture of the previz |
 | `docs/scene-format.md` | The scene format, and what each tool supports |
 | `examples/hall/scene_v4.json` | The cinema hall, lit: six shots, a folding seat, a head turn, the house filling |
 | `examples/hall/make_scene_v4.py` | The script that wrote version 4 from version 3's set |

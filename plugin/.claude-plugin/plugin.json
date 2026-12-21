@@ -1,0 +1,9 @@
+{
+  "name": "film-crew",
+  "version": "1.0.0",
+  "description": "A virtual film crew for your coding agent: 28 roles from head writer to film critic, plus the Precinema previz skill. Idea to blocked, scored, cut-together previz before any paid render.",
+  "author": { "name": "Norik Davtian", "url": "https://cnemai.com" },
+  "homepage": "https://github.com/NorikDavtian/precinema",
+  "repository": "https://github.com/NorikDavtian/precinema",
+  "keywords": ["film", "previz", "screenwriting", "storyboard", "ai video", "cnemai"]
+}

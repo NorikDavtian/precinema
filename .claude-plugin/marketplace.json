@@ -1,0 +1,11 @@
+{
+  "name": "precinema",
+  "owner": { "name": "Norik Davtian", "url": "https://cnemai.com" },
+  "plugins": [
+    {
+      "name": "film-crew",
+      "source": "./plugin",
+      "description": "28 film crew roles and the Precinema previz skill for your agent."
+    }
+  ]
+}

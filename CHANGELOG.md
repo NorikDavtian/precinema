@@ -2,6 +2,7 @@
 
 ## 2026-12-20
 
+- No Dark, a four-ending film made as previz, is in `films/no-dark/`; the crew skills install as the `film-crew` plugin; and a post on code to video (#17).
 - A film can carry music: cues tied to shots, with a stop point for each ending. The viewer gets a sound button, and `M` mutes (#15).
 - A film can set its frame, such as 21:9, and a box can be a `flame`, in the viewer and the Blender renderer (#13).
 - The viewer fits a phone screen, also for a film with many shots (#11).

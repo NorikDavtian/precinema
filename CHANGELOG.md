@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-21
+
+- The block figure no longer reads as if it has a beak: its hair is a cap with a straight fringe above the brows, tipped back to cover the nape, and its nose is a small wedge. The viewer and the Blender renderer draw the same shapes, and Dark Times plays and shows its 60 stills with the new face (#31).
+
 ## 2026-12-20
 
 - The `precinema` skill clones and serves the viewer itself, so the one plugin line is the whole install; it now leads with concept illustration and storyboards (#27).

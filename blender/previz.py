@@ -124,6 +124,35 @@ def mesh(op, color, loc=(0, 0, 0), parent=None, scale=None, rot=None, name=None,
     return o
 
 
+def dome(color, r, loc, parent, tilt, sides=8, rings=5):
+    """Half a sphere with flat sides, one of them facing +y, tipped back by tilt (radians): the
+    hair cap the viewer draws. Open underneath; the head fills it."""
+    k = ("dome", r, sides, rings)
+    if k not in _prims:
+        verts = [(0.0, 0.0, r)]
+        for i in range(1, rings + 1):
+            t = math.pi / 2 * i / rings
+            for j in range(sides):
+                p = math.pi / sides + 2 * math.pi * j / sides
+                verts.append((r * math.sin(p) * math.sin(t), r * math.cos(p) * math.sin(t), r * math.cos(t)))
+        faces = [(0, 1 + (j + 1) % sides, 1 + j) for j in range(sides)]
+        for i in range(rings - 1):
+            a, b = 1 + i * sides, 1 + (i + 1) * sides
+            faces += [(a + j, a + (j + 1) % sides, b + (j + 1) % sides, b + j) for j in range(sides)]
+        me = bpy.data.meshes.new("dome")
+        me.from_pydata(verts, [], faces)
+        me.update()
+        _prims[k] = me
+    o = bpy.data.objects.new("m", _prims[k].copy())
+    scene.collection.objects.link(o)
+    o.parent = parent
+    o.location = loc
+    o.rotation_euler.x = tilt
+    o.color = rgba(color)
+    o.data.materials.append(material(0.0))
+    return o
+
+
 def box(name, pos, size, rot=None, color=None, parent=None, glow=0.0, shape=None):
     if shape == "cylinder":
         o = mesh(bpy.ops.mesh.primitive_cylinder_add, color, pos, parent, None, rot, name, glow, vertices=48, radius=0.5, depth=1)
@@ -193,7 +222,7 @@ def figure(name, o, pose, parent):
     cyl(sk, 0.05, 0.05, 0.08, 0, 0.57, 0, up)
     head = empty(name + ".head", up, (0, 0, 0.6))  # the head turns on the neck
     ico(sk, 0.115, 0, 0.12, 0, head, sub=2)
-    bx(sk, 0.04, 0.04, 0.05, 0, 0.11, -0.115, head)
+    cyl(sk, 0.006, 0.018, 0.044, 0, 0.1, -0.104, head, n=4)  # the nose: a small wedge with its ridge forward
     face = {}
     if o.get("face"):
         for d in (-1, 1):
@@ -232,7 +261,7 @@ def figure(name, o, pose, parent):
         j = arms[1 if h["hand"] == "r" else 0][1]
         extra.append(([box(name + ".held", h["pos"], h["size"], h.get("rot"), h["color"], j)], h.get("show", [0, None])))
     if o.get("hair"):
-        ico(hc, 0.127, 0, 0.165, 0.012, head, sub=2, scale=(1, 1, 0.6))
+        dome(hc, 0.132, (0, 0, 0.12), head, 0.61)  # a flat side forward, tipped back: the fringe clears the brows
         if o["hair"] == "long":
             bx(hc, 0.21, 0.32, 0.08, 0, 0.0, 0.1, head)
         if o["hair"] == "ponytail":  # tied high at the back, hanging free; act() swings it

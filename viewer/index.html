@@ -191,7 +191,7 @@ function mannequin(o){const k=(o.height||1.75)/1.75,b={slim:.85,heavy:1.28}[o.bu
   const cyl=(rt,rb,h,n,open)=>new THREE.CylinderGeometry(rt,rb,h,n||6,1,!!open),ico=(r,d)=>new THREE.IcosahedronGeometry(r,d||0),bx=(x,y,z)=>new THREE.BoxGeometry(x,y,z);
   P(cyl(.2*b,.15*b,.52),c,0,.27,0,up).scale.z=.62;P(cyl(.15*b,.16*b,.16),dk,0,.9,0).scale.z=.62;
   P(cyl(.05,.05,.08),sk,0,.57,0,up);const head=new THREE.Group();head.position.y=.6;up.add(head);   // the head turns on the neck
-  P(ico(.115,1),sk,0,.12,0,head);P(bx(.04,.04,.05),sk,0,.11,-.115,head);
+  P(ico(.115,1),sk,0,.12,0,head);P(cyl(.006,.018,.044,4),sk,0,.1,-.104,head);   // the nose: a small wedge with its ridge forward, clear of the brows
   const face={},extra=[],red=[.8,.04,.05,al];
   if(o.face){[-1,1].forEach(d=>{P(bx(.034,.018,.012),[.95,.94,.9,al],d*.042,.137,-.104,head);face["p"+d]=P(bx(.013,.016,.01),[.03,.03,.04,al],d*.042,.137,-.111,head);
       face["b"+d]=P(bx(.04,.009,.016),hc,d*.043,.163,-.104,head);face["l"+d]=P(bx(.02,.009,.012),[.4,.14,.13,al],d*.026,.05,-.094,head)});
@@ -202,7 +202,7 @@ function mannequin(o){const k=(o.height||1.75)/1.75,b={slim:.85,heavy:1.28}[o.bu
   const legs=[-1,1].map(d=>limb(root,d*.09*b,.9,.075*b,.42,.42,dk,(j,l)=>P(bx(.09,.06,.22),hc,0,-l-.03,-.05,j)));
   const arms=[-1,1].map(d=>limb(up,d*(.2*b+.05),.5,.05*b,.29,.27,c,(j,l)=>P(ico(.045),sk,0,-l-.03,0,j)));
   let tail=null;
-  if(o.hair){P(new THREE.SphereGeometry(.125,8,5,0,Math.PI*2,0,Math.PI*.5),hc,0,.13,.012,head);
+  if(o.hair){P(new THREE.SphereGeometry(.132,8,5,Math.PI/8,Math.PI*2,0,Math.PI*.5),hc,0,.12,0,head).rotation.x=.61;   // a flat side forward and tipped back: the fringe clears the brows, the back covers the nape
     if(o.hair==="long")P(bx(.21,.32,.08),hc,0,0,.1,head);if(o.hair==="bun")P(ico(.06),hc,0,.23,.1,head);
     if(o.hair==="ponytail"){P(cyl(.04,.04,.035,8),[.75,.06,.07,al],0,.235,.125,head);tail=new THREE.Group();tail.position.set(0,.235,.145);head.add(tail);
       P(ico(.062),hc,0,-.03,.02,tail);P(cyl(.06,.035,.26,7),hc,0,-.16,.035,tail);P(cyl(.035,.006,.14,7),hc,0,-.36,.035,tail)}}

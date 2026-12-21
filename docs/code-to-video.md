@@ -2,6 +2,8 @@
 
 *Infrastructure as code made shipping software reproducible. Code to video will do the same for film.*
 
+Read it on norik.io: [Code to video: the next wave in AI filmmaking](https://norik.io/posts/code-to-video).
+
 **Summary:** code to video means describing a film as files (sets, people, cameras, cuts, music) that a
 machine can play, diff and rebuild, before anything is generated. This post walks through a whole
 four-ending thriller made that way, how its previz works, and why reproducible artifacts will change

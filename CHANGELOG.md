@@ -2,6 +2,7 @@
 
 ## 2026-12-20
 
+- The README and the code to video doc link the published article on norik.io (#19).
 - The film in `films/no-dark/` is titled Dark Times; No Dark stays its code name (#18).
 - No Dark, a four-ending film made as previz, is in `films/no-dark/`; the crew skills install as the `film-crew` plugin; and a post on code to video (#17).
 - A film can carry music: cues tied to shots, with a stop point for each ending. The viewer gets a sound button, and `M` mutes (#15).

@@ -17,7 +17,7 @@ No video is rendered to look at it. Nothing is paid for. Change a number and rel
 
 ## A whole film: Dark Times
 
-[`films/no-dark/`](films/no-dark/) is a four-ending thriller made entirely this way: 60 shots, four cuts of about two and a half minutes, camera moves, lights, captions and a score, all from data. Open <http://127.0.0.1:8792/films/no-dark/player/> once the server below is running. Why we think this is the next wave: [Code to video](docs/code-to-video.md).
+[`films/no-dark/`](films/no-dark/) is a four-ending thriller made entirely this way: 60 shots, four cuts of about two and a half minutes, camera moves, lights, captions and a score, all from data. Open <http://127.0.0.1:8792/films/no-dark/player/> once the server below is running. Why we think this is the next wave: [Code to video](https://norik.io/posts/code-to-video) (source: [docs/code-to-video.md](docs/code-to-video.md)).
 
 ## Thirty seconds to a scene
 

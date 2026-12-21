@@ -2,6 +2,7 @@
 
 ## 2026-12-20
 
+- The README opens with how to install the previz and the crew skills (#23).
 - A step-by-step log of making Dark Times on Cnemai, for an onboarding walkthrough series, is in `docs/tutorials/dark-times-on-cnemai/` (#21).
 - The README and the code to video doc link the published article on norik.io (#19).
 - The film in `films/no-dark/` is titled Dark Times; No Dark stays its code name (#18).

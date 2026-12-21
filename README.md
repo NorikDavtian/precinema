@@ -15,20 +15,35 @@ No video is rendered to look at it. Nothing is paid for. Change a number and rel
 | ![Tomas walks down the aisle under the beam](docs/img/walk.png) | ![The close shot: he turns his head as a guest arrives behind him](docs/img/face.png) |
 | Shot B: he walks toward a 50 mm lens, the beam over his head | Shot E: he hears a seat fold behind him and looks |
 
-## A whole film: Dark Times
+## Install
 
-[`films/no-dark/`](films/no-dark/) is a four-ending thriller made entirely this way: 60 shots, four cuts of about two and a half minutes, camera moves, lights, captions and a score, all from data. Open <http://127.0.0.1:8792/films/no-dark/player/> once the server below is running. Why we think this is the next wave: [Code to video](https://norik.io/posts/code-to-video) (source: [docs/code-to-video.md](docs/code-to-video.md)).
-
-## Thirty seconds to a scene
+**The previz.** Nothing to build: the viewer is one HTML file. Clone the repo and serve it:
 
 ```bash
-git clone git@github.com:NorikDavtian/precinema.git && cd precinema
+git clone https://github.com/NorikDavtian/precinema.git && cd precinema
 python3 -m http.server 8792 --bind 127.0.0.1
 ```
 
-Open <http://127.0.0.1:8792/viewer/>. The cinema hall example plays at once.
+Open <http://127.0.0.1:8792/viewer/> for the cinema hall example, or
+<http://127.0.0.1:8792/films/no-dark/player/> for the whole film.
 
-There is nothing to install and nothing to build: the viewer is one HTML file.
+**The crew skills.** Add the film crew (28 roles, `film-crew` to run them, and `precinema` for the tool)
+to your own agent as a Claude Code plugin:
+
+```text
+/plugin install film-crew --marketplace NorikDavtian/precinema
+```
+
+Or open this repo in Claude Code, and the crew is already there as skills.
+
+## A whole film: Dark Times
+
+[`films/no-dark/`](films/no-dark/) is a four-ending thriller made entirely this way: 60 shots, four cuts of about two and a half minutes, camera moves, lights, captions and a score, all from data. Open <http://127.0.0.1:8792/films/no-dark/player/> once the server from [Install](#install) is running. Why we think this is the next wave: [Code to video](https://norik.io/posts/code-to-video) (source: [docs/code-to-video.md](docs/code-to-video.md)).
+
+## Thirty seconds to a scene
+
+With the server from [Install](#install) running, open <http://127.0.0.1:8792/viewer/>. The cinema hall example
+plays at once.
 
 ## What you can do with it
 
@@ -92,13 +107,7 @@ Drop a scene file on the picture to open it, or pass `?scene=path/to/scene.json`
 
 ## The crew
 
-Install the crew into your own agent as a Claude Code plugin:
-
-```text
-/plugin install film-crew --marketplace NorikDavtian/precinema
-```
-
-Or open this repo in Claude Code and the crew is there as skills. `film-crew` runs the meetings and calls
+Install it as shown in [Install](#install). `film-crew` runs the meetings and calls
 the roles in order; each role, such as `crew-director` or `crew-previz-artist`, owns one document and
 one kind of decision. They are instructions only: no role renders or spends by itself.
 

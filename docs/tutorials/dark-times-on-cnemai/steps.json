@@ -76,6 +76,15 @@
       "says": "This studio renders one take at a time, so the queue is the clock. Check in occasionally instead of polling.",
       "call": "wait_for_jobs(\"no-dark\", job_ids)",
       "result": "Rendering one at a time; the last take of scene 1 lands about 3 hours later"
+    },
+    {
+      "n": 10,
+      "chapter": "2. Set the rules",
+      "title": "Give the crew its jobs",
+      "says": "Add a Crew section to agents.md: which film-crew role owns each step, from the shot packet and the render to continuity, dailies, the cut and the budget. Any agent on the film now works the same way.",
+      "call": "write_document(\"no-dark\", id: agents_md, title: \"agents.md\", body: rules + crew)",
+      "result": "agents.md updated in the film's Library",
+      "file": "agents.md"
     }
   ]
 }

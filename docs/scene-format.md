@@ -48,8 +48,8 @@ Both the viewer and Blender draw it.
 | `pos`, `facing`, `height`, `color` | Feet position, heading (0 faces +y), height, clothing |
 | `pose` | `stand` or `sit` |
 | `build` | `slim`, `heavy`, or leave out |
-| `hair` | `short`, `long`, `bun`, `ponytail` (swings when they walk) |
-| `face` | `true` adds eyes, brows and a mouth that can act |
+| `hair` | `short`, `long`, `bun`, `ponytail` (swings when they walk). Every style sits on one cap: a straight fringe above the brows, down to the nape at the back |
+| `face` | `true` adds eyes, brows and a mouth that can act. Every figure has a small wedge nose, with or without a face |
 | `scarf` | `[from, to]`: a red scarf worn during that time |
 | `held` | `[{hand, size, pos, rot, color, show}]`: boxes in a hand, `r` or `l`. With the arm hanging, the hand is at about z -0.3 |
 | `hat` | `cap`, `brim` |

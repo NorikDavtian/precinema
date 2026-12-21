@@ -17,17 +17,23 @@ No video is rendered to look at it. Nothing is paid for. Change a number and rel
 
 ## Install
 
-**The previz.** Nothing to build: the viewer is one HTML file. Clone the repo and serve it:
+### 1. Run the previz
+
+Nothing to build: the viewer is one HTML file. Clone the repo and serve it:
 
 ```bash
 git clone https://github.com/NorikDavtian/precinema.git && cd precinema
 python3 -m http.server 8792 --bind 127.0.0.1
 ```
 
-Open <http://127.0.0.1:8792/viewer/> for the cinema hall example, or
-<http://127.0.0.1:8792/films/no-dark/player/> for the whole film.
+Then open:
 
-**The crew skills.** Add the film crew (28 roles, `film-crew` to run them, and `precinema` for the tool)
+- <http://127.0.0.1:8792/viewer/> for the cinema hall example
+- <http://127.0.0.1:8792/films/no-dark/player/> for the whole film, Dark Times
+
+### 2. Add the crew skills
+
+Add the film crew (28 roles, `film-crew` to run them, and `precinema` for the tool)
 to your own agent as a Claude Code plugin:
 
 ```text

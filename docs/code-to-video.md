@@ -37,7 +37,7 @@ diff it, or plan it.
 
 ## Code to video, in one film
 
-To test the idea we made **No Dark**, a short thriller set in one cinema, entirely as code. A
+To test the idea we made **Dark Times**, a short thriller set in one cinema, entirely as code. A
 projectionist, Anton, runs the film for an occupied city's governor and his generals. His daughter
 Mila has her own plan for the same night. There are four endings: the miss, the hit, the general dies,
 the general escapes.
@@ -121,7 +121,7 @@ in Blender, headless.
 
 ### Blocking
 
-Blocking is who stands where, when. In No Dark every person is on a timed path: Mila is at the aisle
+Blocking is who stands where, when. In Dark Times every person is on a timed path: Mila is at the aisle
 seat at 0.0 s, at the rail at 0.9 s, and turned toward the booth by 1.3 s. Leaning, sitting, reaching and
 nodding are keyed the same way. Because positions are numbers, continuity holds by construction. The
 governor sits in the same seat in all 60 shots because there is only one seat, written once. When the
@@ -146,7 +146,7 @@ the room is this."
 
 ### Concept illustration
 
-The previz decides where things go. Concept art decides what they look like. For No Dark the crew wrote
+The previz decides where things go. Concept art decides what they look like. For Dark Times the crew wrote
 a cast and a scene list, and stills were made for each: character sheets for Anton, Mila, the governor
 and the generals, and one frame per key scene at 21:9. They live on the film's **Look and sound** page,
 next to the music. Blender renders the same scene files as lit stills, so the concept frame and the
@@ -220,5 +220,5 @@ the final film.
 ---
 
 The next wave of AI video won't be a better prompt box. It'll be films you can rebuild, review and
-branch, made by people and agents working on the same files. Clone the repo, open No Dark, and change
+branch, made by people and agents working on the same files. Clone the repo, open Dark Times, and change
 an ending.

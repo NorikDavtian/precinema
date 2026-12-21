@@ -31,7 +31,7 @@ h = open(os.path.expanduser("~/code/precinema/viewer/index.html")).read()
 assert '<label class="file">' in h
 h = h.replace('<label class="file">', '<a class="pg" href="meeting.html">Story meeting</a><label class="file">', 1)
 h = h.replace("</style>", "''' + PG + '''", 1)
-h = re.sub("<title>.*?</title>", "<title>No Dark</title>", h)
+h = re.sub("<title>.*?</title>", "<title>Dark Times</title>", h)
 open("film/index.html", "w").write(h)''')])
 
 m = open(MEET + "index.html").read()
@@ -39,7 +39,7 @@ i, j = m.index('<div class="rule"></div><h2>Your choice'), m.index('<aside aria-
 m = m[:i] + '''<div class="rule"></div><h2>What you changed</h2><div class="ends"><div class="end"><span class="lb">The miss</span><h3>Mila is caught</h3><p>She fires and the bullet passes the governor's ear. The crowd points her out before a second shot, and Anton tears out the film to give her five seconds of dark.</p></div>
 <div class="end"><span class="lb">The hit</span><h3>The governor dies</h3><p>The same bullet, the same face. The picture cuts to black at the moment it lands.</p></div></div></div>
 ''' + m[j:]
-m = m.replace('<span class="lb">Crew Call / Story meeting</span>', '<span class="lb">No Dark / Story meeting</span><span class="grow"></span><a class="pg" href="index.html">Watch the previz</a>')
+m = m.replace('<span class="lb">Crew Call / Story meeting</span>', '<span class="lb">Dark Times / Story meeting</span><span class="grow"></span><a class="pg" href="index.html">Watch the previz</a>')
 m = m.replace("14 shots · 69 s · second draft", "How the first draft was argued out").replace("</style>", PG, 1)
 assert "Watch the previz" in m and "How the first draft" in m
 open("film/meeting.html", "w").write(m)

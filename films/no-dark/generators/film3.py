@@ -55,7 +55,7 @@ for k, n in SEC.items():
     shots[k] = dict(title=T[k][0], note=T[k][1], seconds=n, camera={q: v for q, v in d["cameras"][0].items() if q != "name"}, captions=[dict(at=a, len=l, who=w, line=x) for a, l, w, x in C.get(k, [])])
 sh = [f"{i:02d}" for i in range(1, 24)] + [f"B{i}" for i in range(24, 30)]
 SH = [f"{i:02d}" for i in range(1, 24)] + [f"S{i}" for i in range(24, 33)]
-json.dump(dict(title="No Dark", aspect="21:9", shots=shots, cuts=dict(A=dict(title="The miss", shots=sh + ["A30", "A31", "A32", "A33", "A34", "A35", "A36"]), B=dict(title="The hit", shots=sh + ["B30", "B30b", "B31"]), C=dict(title="The general dies", shots=SH + [f"C{i}" for i in range(33, 39)]), D=dict(title="The general escapes", shots=SH + [f"D{i}" for i in range(33, 39)]))), open("film/film.json", "w"), separators=(",", ":"))
+json.dump(dict(title="Dark Times", aspect="21:9", shots=shots, cuts=dict(A=dict(title="The miss", shots=sh + ["A30", "A31", "A32", "A33", "A34", "A35", "A36"]), B=dict(title="The hit", shots=sh + ["B30", "B30b", "B31"]), C=dict(title="The general dies", shots=SH + [f"C{i}" for i in range(33, 39)]), D=dict(title="The general escapes", shots=SH + [f"D{i}" for i in range(33, 39)]))), open("film/film.json", "w"), separators=(",", ":"))
 for k in SEC:
     p = f"probe/sheet/t_{k}.jpg"
     if os.path.exists(p): subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", p, "-vf", "scale=352:-1", "-q:v", "4", f"film/{k}.jpg"])
@@ -64,7 +64,7 @@ h = open(os.path.expanduser("~/code/precinema/viewer/index.html")).read()
 assert '<label class="file">' in h
 h = h.replace('<label class="file">', '<a class="pg" href="look.html">Look and sound</a><a class="pg" href="meeting.html">Story meeting</a><label class="file">', 1)
 h = h.replace("</style>", ".pg{color:#ededee;text-decoration:none;font-size:13px;padding:9px 12px;border-radius:6px;background:rgba(255,255,255,.08)}</style>", 1)
-h = re.sub("<title>.*?</title>", "<title>No Dark</title>", h)
+h = re.sub("<title>.*?</title>", "<title>Dark Times</title>", h)
 open("film/index.html", "w").write(h)
 print(len(shots), "shots")
 subprocess.run(["python3", "music.py"], check=True)

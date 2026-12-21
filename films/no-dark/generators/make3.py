@@ -1,4 +1,4 @@
-"""No Dark, draft 3, on the Director's camera plan. 23 shared shots, ending A (the miss), ending B (the hit)."""
+"""Dark Times, draft 3, on the Director's camera plan. 23 shared shots, ending A (the miss), ending B (the hit)."""
 import math, random, json, copy, os
 src = open("make_no_dark.py").read(); src = src[:src.index("# 1 the photograph")]
 for a, b in [("sec=5, booth=True, house=False):", "sec=5, booth=True, house=False, proj=0.9, r1=3.1, run=None):"),
@@ -53,7 +53,7 @@ def hall(people, taken=(), **k):
 def put(id_, sec, objs, L, path, shake=0, amb=0.012, lens=35):
     keys = [dict(t=t, pos=[r2(v) for v in p], look=[r2(v) for v in l], lens=le, roll=(ro[0] if ro else 0)) for t, p, l, le, *ro in path]
     c = dict(name=id_, lens=keys[0]["lens"], pos=keys[0]["pos"], look_at=keys[0]["look"], path=keys, shake=shake)
-    json.dump({"film": "No Dark", "scene": id_, "render": {"width": 960, "height": 540, "fps": 12, "background": [0.004, 0.004, 0.006]},
+    json.dump({"film": "Dark Times", "scene": id_, "render": {"width": 960, "height": 540, "fps": 12, "background": [0.004, 0.004, 0.006]},
                "lights": {"ambient": amb, "list": L}, "objects": objs, "cameras": [c], "cut": [{"camera": id_, "seconds": sec}]}, open(f"scenes3/{id_}.json", "w"))
     SEC[id_] = sec
 SEC = {}

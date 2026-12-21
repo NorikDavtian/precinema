@@ -1,4 +1,4 @@
-"""No Dark, draft 2: one scene file per shot (local time 0), 14 shots plus ending B's 14A and 14B."""
+"""Dark Times, draft 2: one scene file per shot (local time 0), 14 shots plus ending B's 14A and 14B."""
 import copy, json, math, os, random
 base0 = [o for o in json.load(open("../hall/scene_v4.json"))["objects"] if o["kind"] != "figure"]
 r2 = lambda v: round(v, 3)
@@ -108,7 +108,7 @@ def watchers(sec, which=(0, 1, 2, 3), anim=None):
 def wlights(p=0.02): return [pt((seat(*q)[0] - 0.3 * q[0], seat(*q)[1] - 1.0, seat(*q)[2] + 1.7), p) for q in W]
 def save(id_, sec, objs, L, lens, pos, look, pos2=None, look2=None, msec=None, amb=0.012):
     c = {"name": id_, "lens": lens, "pos": pos, "look_at": look, "move": {"seconds": msec or sec, "pos": pos2 or pos, "look_at": look2 or look}}
-    json.dump({"film": "No Dark", "scene": id_, "render": {"width": 960, "height": 540, "fps": 12, "background": [0.004, 0.004, 0.006]},
+    json.dump({"film": "Dark Times", "scene": id_, "render": {"width": 960, "height": 540, "fps": 12, "background": [0.004, 0.004, 0.006]},
                "lights": {"ambient": amb, "list": L}, "objects": objs, "cameras": [c], "cut": [{"camera": id_, "seconds": sec}]}, open(f"scenes/{id_}.json", "w"))
 os.makedirs("scenes", exist_ok=True)
 ms, gs = seat(*MILA), seat(*GOV)

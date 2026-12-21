@@ -1,4 +1,6 @@
-# No Dark: a whole film as code
+# Dark Times: a whole film as code
+
+Code name *No Dark*, which is why it lives in `films/no-dark/`.
 
 A 21:9 thriller in one cinema, blocked, lit, shot, cut and scored as previz, with four endings.
 Nothing here was rendered as video to watch it: the film plays live in the browser from data.

@@ -133,6 +133,7 @@ and a half minutes to build and then about 1.5 seconds a frame.
 | `films/no-dark/` | A whole film: generators, 63 scene files, the player with four endings, the music and its credits |
 | `docs/code-to-video.md` | The post: code to video, and the architecture of the previz |
 | `docs/scene-format.md` | The scene format, and what each tool supports |
+| `docs/tutorials/dark-times-on-cnemai/` | Step-by-step log of making Dark Times on Cnemai, for an onboarding walkthrough series |
 | `examples/hall/scene_v4.json` | The cinema hall, lit: six shots, a folding seat, a head turn, the house filling |
 | `examples/hall/make_scene_v4.py` | The script that wrote version 4 from version 3's set |
 | `examples/hall/scene_v3.json` | The version before lights: five shots, evenly lit |

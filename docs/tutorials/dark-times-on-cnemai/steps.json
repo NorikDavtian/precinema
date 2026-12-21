@@ -1,0 +1,81 @@
+{
+  "title": "Making Dark Times on Cnemai",
+  "film": "Dark Times (code name No Dark)",
+  "studio": "https://cnemai.com",
+  "format": "Each step is one call an agent makes to Cnemai over MCP, simplified for the screen. `call` is what to type on screen, `says` is the narration, `result` is what comes back.",
+  "steps": [
+    {
+      "n": 1,
+      "chapter": "1. Find the film",
+      "title": "See the studio's slate",
+      "says": "Start by asking the studio what's on its slate. Dark Times is already there, with its 59 previz shots.",
+      "call": "list_projects()",
+      "result": "26 projects, including { slug: \"no-dark\", name: \"Dark Times\", shots: 59 }"
+    },
+    {
+      "n": 2,
+      "chapter": "1. Find the film",
+      "title": "Open the project",
+      "says": "Read the project before working in it. No key art yet, and no agents.md.",
+      "call": "get_project(\"no-dark\")",
+      "result": "{ name: \"Dark Times\", format: \"feature\", status: \"Draft\", keyArt: [] }"
+    },
+    {
+      "n": 3,
+      "chapter": "1. Find the film",
+      "title": "Read the shot list",
+      "says": "The structure came straight from the previz: scenes, the four endings, and every shot with its length. No takes yet.",
+      "call": "get_project_structure(\"no-dark\")",
+      "result": "10 scenes, 59 shots, 0 takes. Scene 1, \"Father and daughter\": 01 The photograph … 09 The snap"
+    },
+    {
+      "n": 4,
+      "chapter": "1. Find the film",
+      "title": "Check the cast and the sets",
+      "says": "The cast and set sheets already have reference art, so faces and places can hold from shot to shot.",
+      "call": "list_entities(\"no-dark\", \"cast\")\nlist_entities(\"no-dark\", \"world\")",
+      "result": "Cast: Anton, Mila, The governor, The general, The watcher, The old man\nWorld: The hall, The booth"
+    },
+    {
+      "n": 5,
+      "chapter": "1. Find the film",
+      "title": "Read the treatment",
+      "says": "One page: the story, the four endings, and the rules. No insignia, no blood, officials never glamorized.",
+      "call": "get_document(\"no-dark\", \"Dark Times\")",
+      "result": "Treatment: a thriller in one cinema, 21:9, about 2.5 minutes, four endings"
+    },
+    {
+      "n": 6,
+      "chapter": "2. Set the rules",
+      "title": "Write the film's agents.md",
+      "says": "Before anything renders, write down the film's standards once. Every agent reads agents.md before it works: the frame, the look, the cast, one action per clip, the content rules, and the spend rule.",
+      "call": "write_document(\"no-dark\", title: \"agents.md\", body: rules)",
+      "result": "agents.md saved to the film's Library",
+      "file": "agents.md"
+    },
+    {
+      "n": 7,
+      "chapter": "3. Render scene 1",
+      "title": "Price one shot first",
+      "says": "A dry run checks the sheets and quotes the price without spending anything. Here it's free on the partner tier.",
+      "call": "generate_takes(\"no-dark\",\n  shot: \"01 The photograph\",\n  prompt: \"50mm. Close on an old photograph… pulls back and arcs to grown Mila in the same red scarf\",\n  conditionOn: [\"Mila\", \"The booth\"],\n  dry_run: true)",
+      "result": "{ model: \"MiniMax H3\", aspect: \"21:9\", takes: 3, length: 5s, cost: free }"
+    },
+    {
+      "n": 8,
+      "chapter": "3. Render scene 1",
+      "title": "Render every shot in the scene",
+      "says": "One call per shot. Each prompt is the previz shot in words: the lens, the camera move, one action, the line in quotes, and the sound. The sheets in conditionOn keep Anton, Mila and the booth the same.",
+      "call": "for shot in scene_1:\n  generate_takes(\"no-dark\",\n    shot: shot.id,\n    prompt: f\"{shot.lens}mm. {shot.move}. {shot.action}. {shot.line}. Sound: projector hum.\",\n    conditionOn: shot.cast + [\"The booth\"])",
+      "result": "9 jobs, 27 takes queued, all free"
+    },
+    {
+      "n": 9,
+      "chapter": "3. Render scene 1",
+      "title": "Wait for the renders",
+      "says": "This studio renders one take at a time, so the queue is the clock. Check in occasionally instead of polling.",
+      "call": "wait_for_jobs(\"no-dark\", job_ids)",
+      "result": "Rendering one at a time; the last take of scene 1 lands about 3 hours later"
+    }
+  ]
+}

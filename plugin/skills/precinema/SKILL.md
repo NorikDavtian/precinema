@@ -1,6 +1,6 @@
 ---
 name: precinema
-description: "Stages a scene or a whole film in this repo's 3D viewer: writing scene and film files, blocking figures, placing and moving cameras, lighting, captions, checking every shot and rendering stills. Use when making or fixing a previz, blocking, camera placement, or a scene JSON file."
+description: "The concept illustrator's and storyboard artist's previz: stages a scene or a whole film in a live 3D viewer, with sets, blocking, cameras with real lenses, lights and captions, then checks every shot and renders stills for concept frames. Clones and serves the viewer itself when it is not here yet. Use when making or fixing a previz, a storyboard, a concept frame's staging, blocking, camera placement, or a scene JSON file, or when asked to open or watch a previz."
 ---
 
 # Precinema
@@ -18,14 +18,37 @@ is the whole format.
 5. Work out where a face is, and aim at that point, not at a guess.
 6. For a film, write one scene per shot and a `film.json` with the cuts and captions.
 
+## Get the viewer
+
+The plugin carries the skills, not the viewer. Before you stage anything, make sure the viewer is there and served:
+
+1. **Find the repo.** If the working folder has `viewer/index.html`, you are in it. Otherwise look for
+   `~/precinema/viewer/index.html`. If neither exists, clone it (it is public):
+
+   ```bash
+   git clone https://github.com/NorikDavtian/precinema.git ~/precinema
+   ```
+
+   Ask first if the person may not want a folder in their home directory.
+2. **Serve it once.** If `curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8792/viewer/` answers
+   200, it is already running: reuse it. Otherwise, from the repo folder, start it in the background:
+
+   ```bash
+   python3 -m http.server 8792 --bind 127.0.0.1
+   ```
+
+   It binds to this machine only. If port 8792 is taken by something else, pick the next free port and
+   use it in every link.
+3. **Open it.** `http://127.0.0.1:8792/viewer/` plays the cinema hall example, and
+   `http://127.0.0.1:8792/films/no-dark/player/` the whole film Dark Times. Give the person the link.
+
+Write new scenes inside the served folder (for example `films/<name>/scenes/`): the viewer can only load
+files under it.
+
 ## Look at it
 
-```bash
-python3 -m http.server 8792 --bind 127.0.0.1
-```
-
-Open `http://127.0.0.1:8792/viewer/?scene=<path to the file>`. Files must be under the served folder.
-`&view=free` opens "Cameras in 3D", and `&t=12.6&paused=1` a moment.
+Open `http://127.0.0.1:8792/viewer/?scene=<path to the file>`. `&view=free` opens "Cameras in 3D",
+and `&t=12.6&paused=1` a moment.
 
 Check every shot at its start, quarter, middle, three quarters and end. One frame per shot hides most mistakes:
 

@@ -155,9 +155,14 @@ put("C38", 4, o + holes(18) + F + fin(0), L + FL, [(0, (0, -.4, 3.0), (0, 13, 3.
 
 # C39 after FIN: the reel runs out and there is no dark. The fire takes the whole screen and the camera zooms out up the aisle
 REEL = 2.4                                                  # the projector goes out; the hall stays lit
+def handover(L):
+    """The screen's light gives way to the fire's in steps. Cut off with the projector, it would let the dark in for a moment."""
+    out = []
+    for l in L: out += [{**l, "power": p, "show": w} for p, w in ((1.0, [0, REEL]), (.75, [REEL, 2.9]), (.5, [2.9, 3.4]), (.25, [3.4, 3.9]))] if l["kind"] == "area" else [l]
+    return out
 o, L = hall([act("Anton", ANTON, [(0, AE, 0, {"nod": 12, "arm": 4}), (6, AE, 0)], held=[dict(hand="r", size=[.07, .05, .5], pos=[0, 0, -.52], color=RED), dict(hand="r", size=[.14, .05, .16], pos=[.03, 0, -.36], color=RED)])], [], sec=6, proj=0.0, lit=[[0, REEL]])
 F, _ = flames(6, 1.0); Z, ZL = blaze(6)
-put("C39", 6, o + holes(18) + F + fin(0) + Z, L + ZL, [(0, (0, -5.6, 3.6), (0, 13, 3.7), 34), (6, (0, -12.6, 5.7), (0, 13, 3.5), 26)], ex=2)
+put("C39", 6, o + holes(18) + F + fin(0) + Z, handover(L) + ZL, [(0, (0, -5.6, 3.6), (0, 13, 3.7), 34), (6, (0, -12.6, 5.7), (0, 13, 3.5), 28)], ex=2)
 
 # ---------- D: the general escapes
 g, grip, ang, ts = crank_gun(3, ()); OUT = [0, 2.0]
@@ -200,5 +205,5 @@ put("D38", 4, o + g + holes(18) + F + fin(0), L + FL + [pt((-1.4, -14.9, 4.9), .
 
 # D39 after FIN: the same fire with nobody left to see it. Zooms out from where D38 stopped, over the empty rows
 o, L = room(sec=6, proj=0.0, lit=[[0, REEL]]); F, _ = flames(6, 1.0); Z, ZL = blaze(6)
-put("D39", 6, o + holes(18) + F + fin(0) + Z, L + ZL, [(0, (-.4, -10.5, 4.5), (0, 13, 4.1), 44), (6, (0, -12.6, 5.7), (0, 13, 3.5), 26)], ex=2.4)
+put("D39", 6, o + holes(18) + F + fin(0) + Z, handover(L) + ZL, [(0, (-.4, -10.5, 4.5), (0, 13, 4.1), 44), (6, (0, -12.6, 5.7), (0, 13, 3.5), 28)], ex=2.4)
 json.dump(SEC, open("scenes3/seconds.json", "w")); print("C", sum(SEC[k] for k in SEC if k[0] in "SC"), "D", sum(SEC[k] for k in SEC if k[0] in "SD"))

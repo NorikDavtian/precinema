@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2026-12-22
 
 - Dark Times endings C and D close one shot past FIN: the camera zooms out as the fire takes the whole screen and lights the hall, the opposite of the dark. Both run 2:47 now, and the film is 62 shots (#34).
 

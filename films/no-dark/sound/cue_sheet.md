@@ -23,10 +23,10 @@ Checked 2026-12-20. I opened the page of every track and sound listed here and r
 | M2 | Tension, seating and wait | Backup | Satiate - only strings | Kevin MacLeod | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1200056 | CC BY 4.0 | 3:12 | No | 10-23; A and B run on to B27 |
 | M3 | Shootout drive | **First** | Iron Horse | Kevin MacLeod | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100735 | CC BY 4.0 | 1:40 | No | S26-S31 |
 | M3 | Shootout drive | Backup | Prelude and Action | Kevin MacLeod | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100887 | CC BY 4.0 | 1:39 | No | S26-S31 |
-| M4 | Quiet loss, ending C | **First** | Lost Time | Kevin MacLeod | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1500032 | CC BY 4.0 | 3:47 | No | C36-C38 |
-| M4 | Quiet loss, ending C | Backup | Wounded | Kevin MacLeod | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100586 | CC BY 4.0 | 3:21 | No | C36-C38 |
-| M5 | Bittersweet release, ending D | **First** | Promises to Keep | Kevin MacLeod | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1200004 | CC BY 4.0 | 5:04 | No | D36-D38 |
-| M5 | Bittersweet release, ending D | Backup | In This Moment | Scott Buckley | https://www.scottbuckley.com.au/library/in-this-moment/ | CC BY 4.0 | Not on page | No | D36-D38 |
+| M4 | Quiet loss, ending C | **First** | Lost Time | Kevin MacLeod | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1500032 | CC BY 4.0 | 3:47 | No | C36-C39 |
+| M4 | Quiet loss, ending C | Backup | Wounded | Kevin MacLeod | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100586 | CC BY 4.0 | 3:21 | No | C36-C39 |
+| M5 | Bittersweet release, ending D | **First** | Promises to Keep | Kevin MacLeod | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1200004 | CC BY 4.0 | 5:04 | No | D36-D39 |
+| M5 | Bittersweet release, ending D | Backup | In This Moment | Scott Buckley | https://www.scottbuckley.com.au/library/in-this-moment/ | CC BY 4.0 | Not on page | No | D36-D39 |
 
 **Notes**
 
@@ -83,8 +83,8 @@ Checked 2026-12-20. I opened the page of every track and sound listed here and r
 | E14 | Electrical sparks | Backup | Sähköisiä räsähdyksiä / Electrical, short crackling... | YleArkisto | https://freesound.org/people/YleArkisto/sounds/367700/ | CC BY 4.0 | 0:15 | Yes | C34, D35 |
 | E15 | Fire starting | **First** | Bonfire Being Lit | samararaine | https://freesound.org/people/samararaine/sounds/186374/ | CC0 | 0:08 | Yes | C34, D35 |
 | E15 | Fire starting | Backup | Crackling Fire | samarobryn | https://freesound.org/people/samarobryn/sounds/414767/ | CC0 | 1:00 | Yes | C34, D35 |
-| E16 | Fire burning | **First** | fire ambience, flames, crackles, pops, burning | ahriik | https://freesound.org/people/ahriik/sounds/508110/ | CC0 | 0:27 | Yes | C35-C38, D36-D38 |
-| E16 | Fire burning | Backup | Crackling Fire | samarobryn | https://freesound.org/people/samarobryn/sounds/414767/ | CC0 | 1:00 | Yes | C35-C38, D36-D38 |
+| E16 | Fire burning | **First** | fire ambience, flames, crackles, pops, burning | ahriik | https://freesound.org/people/ahriik/sounds/508110/ | CC0 | 0:27 | Yes | C35-C39, D36-D39 |
+| E16 | Fire burning | Backup | Crackling Fire | samarobryn | https://freesound.org/people/samarobryn/sounds/414767/ | CC0 | 1:00 | Yes | C35-C39, D36-D39 |
 | E17 | Heavy door | **First** | Door Open Close Heavy Wooden Hard Loud Creak Seal Theatre | LampEight | https://freesound.org/people/LampEight/sounds/402465/ | CC0 | 0:04 | Yes | B25, A35, D34 |
 | E17 | Heavy door | Backup | R26-05-Very Large Door Creaks.wav | craigsmith | https://freesound.org/people/craigsmith/sounds/483353/ | CC0 | 1:10 | Yes | B25, A35, D34 |
 | E18 | Breath or heartbeat | **First** | Heart and Breath | SoundBiterSFX | https://freesound.org/people/SoundBiterSFX/sounds/730957/ | CC0 | 0:42 | Yes | 18, 19, B28-B29, A36, S32 |
@@ -176,7 +176,7 @@ Times come from the shot lengths in `film.json`. Projector (E1) and hall tone (E
 | 134-135 | B30b | Full silence. |
 | 135-140 | B31 | E19, E1 far off, one E8 seat folding. No music. |
 
-### Cut C, The general dies (161 s)
+### Cut C, The general dies (167 s)
 
 | Seconds | Shots | Sound |
 |---|---|---|
@@ -188,9 +188,10 @@ Times come from the shot lengths in `film.json`. Projector (E1) and hall tone (E
 | 136-139 | S32 | M3 stops with his hand. E18, E1. |
 | 139-146 | C33-C34 | E10 and E9, no music. E14 then E15 from 143. |
 | 146-150 | C35 | Crossing E21 shots, cut to silence on white. |
-| 150-161 | C36-C38 | E1 alone, then M4. E8 seat at 153. E16 fire low to the end. |
+| 150-161 | C36-C38 | E1 alone, then M4. E8 seat at 153. E16 fire low. |
+| 161-167 | C39 | E1 stops at 163.4. E16 rises from low to full and holds. M4 plays out under it. |
 
-### Cut D, The general escapes (161 s)
+### Cut D, The general escapes (167 s)
 
 | Seconds | Shots | Sound |
 |---|---|---|
@@ -200,7 +201,8 @@ Times come from the shot lengths in `film.json`. Projector (E1) and hall tone (E
 | 145-149 | D35 | E9, E10, E11, E21 from the watchers. E14 then E15 from 147. |
 | 149-153 | D36 | E9 backup, distant, then it stops. M5 starts in the gap. |
 | 153-157 | D37 | E3 film snaps in, E1 returns. M5 carries. |
-| 157-161 | D38 | E10 slows to a stop. E16 fire low. M5 can run on under the credits. |
+| 157-161 | D38 | E10 slows to a stop. E16 fire low. M5 carries. |
+| 161-167 | D39 | E1 stops at 163.4. E16 rises from low to full and holds. M5 plays out under it and can run on under the credits. |
 
 ## Rejected
 

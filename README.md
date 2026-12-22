@@ -46,7 +46,7 @@ Then open:
 
 ## A whole film: Dark Times
 
-[`films/no-dark/`](films/no-dark/) is a four-ending thriller made entirely this way: 60 shots, four cuts of about two and a half minutes, camera moves, lights, captions and a score, all from data. Open <http://127.0.0.1:8792/films/no-dark/player/> once the server from [Install](#install) is running. Why we think this is the next wave: [Code to video](https://norik.io/posts/code-to-video) (source: [docs/code-to-video.md](docs/code-to-video.md)).
+[`films/no-dark/`](films/no-dark/) is a four-ending thriller made entirely this way: 62 shots, four cuts of about two and a half minutes, camera moves, lights, captions and a score, all from data. Open <http://127.0.0.1:8792/films/no-dark/player/> once the server from [Install](#install) is running. Why we think this is the next wave: [Code to video](https://norik.io/posts/code-to-video) (source: [docs/code-to-video.md](docs/code-to-video.md)).
 
 ## Thirty seconds to a scene
 
@@ -148,7 +148,7 @@ and a half minutes to build and then about 1.5 seconds a frame.
 | `blender/gait.py` | How a figure walks and runs, the same as in the viewer. Ported from [Gait Motion](https://github.com/na-bey/gait-motion), MIT |
 | `plugin/skills/` | The film crew as skills: 28 roles, `film-crew`, which runs them, and `precinema`. `.claude/skills` links here |
 | `.claude-plugin/marketplace.json`, `plugin/.claude-plugin/plugin.json` | The plugin that installs them |
-| `films/no-dark/` | A whole film: generators, 63 scene files, the player with four endings, the music and its credits |
+| `films/no-dark/` | A whole film: generators, 62 scene files, the player with four endings, the music and its credits |
 | `docs/code-to-video.md` | The post: code to video, and the architecture of the previz |
 | `docs/scene-format.md` | The scene format, and what each tool supports |
 | `docs/tutorials/dark-times-on-cnemai/` | Step-by-step log of making Dark Times on Cnemai, for an onboarding walkthrough series |

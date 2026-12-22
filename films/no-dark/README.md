@@ -13,10 +13,13 @@ same night, and neither knows about the other's. The four endings split on one m
 |---|---|---|
 | A, The miss | Mila's shot misses the governor by an ear, and she is caught before a second | 2:37 |
 | B, The hit | Her shot lands | 2:20 |
-| C, The general dies | Anton opens up from the booth with a hand-cranked gun; the general dies, and so does Mila, in the crossfire | 2:41 |
-| D, The general escapes | Mila escapes; Anton does not | 2:41 |
+| C, The general dies | Anton opens up from the booth with a hand-cranked gun; the general dies, and so does Mila, in the crossfire | 2:47 |
+| D, The general escapes | Mila escapes; Anton does not | 2:47 |
 
-Every ending closes on FIN over a holed, burning screen. The city, people and events are fictional.
+C and D reach FIN over a holed, burning screen and then go one shot further, the opposite of the dark Mila asks
+for: the camera zooms out up the aisle as the fire takes the whole screen, the projector goes out, and the hall
+stays lit, brighter than anywhere else in the film. In C Anton stands in it with the scarf; in D nobody is left.
+The city, people and events are fictional.
 
 ## Watch it
 
@@ -32,8 +35,8 @@ Open <http://127.0.0.1:8792/films/no-dark/player/>, pick an ending under the pic
 
 | Folder | What it holds |
 |---|---|
-| `generators/` | The Python that writes the film. `make_no_dark.py`, `make3.py` and `make_cd.py` write each shot as a scene file; `gun.py` builds the crank gun; `film3.py` joins the shots into four cuts; `music.py` trims and places the score; `sheet.py`, `shoot.sh` and `run3.sh` render stills in Blender (never more than two at once). They carry the absolute paths of the machine they were written on: change the folder at the top before running them. |
-| `scenes/` | 63 scene files, one per shot: the set, the people and their paths, the lights, the camera and its move. See `docs/scene-format.md`. |
+| `generators/` | The Python that writes the film. `make_no_dark.py`, `make3.py` and `make_cd.py` write each shot as a scene file; `gun.py` builds the crank gun, the holes, the flames and the fire after FIN; `film3.py` joins the shots into four cuts; `music.py` trims and places the score; `sheet.py`, `shoot.sh` and `run3.sh` render stills in Blender (never more than two at once). They carry the absolute paths of the machine they were written on: change the folder at the top before running them. |
+| `scenes/` | 62 scene files, one per shot, and `seconds.json` with their lengths: the set, the people and their paths, the lights, the camera and its move. See `docs/scene-format.md`. |
 | `player/` | The film as it plays: the viewer, `film.json` (shots, cuts, music), a still and a scene file per shot, the look page and its images, and the music. |
 | `sound/` | The cue sheet, and the credits for the music. |
 

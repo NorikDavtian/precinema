@@ -78,6 +78,34 @@ def flames(sec, level=1.0, t0=0, grow=None, seed=4):
         x = rng.uniform(-5.6, 5.6); a = t0 + rng.uniform(0, max(.1, sec - t0 - .5)); o.append(mv(f"em{j}", [.05, .05, .05], [1, .6, .2, 1], [(a, [x, 12.8, 2.4]), (a + 2.4, [x + rng.uniform(-.8, .8), 12.4, 6.6])], glow=1.4, linear=True, show=[r2(a), r2(a + 2.2)]))
     return o, L
 
+def blaze(sec, t0=.5, full=3.4, seed=6):
+    """After FIN the fire leaves the screen's edges and takes all of it. Rows of flame climb from t0 and reach the top at `full`,
+    a bed of fire fades in over the letters behind them, and the firelight in the hall rises with them and holds: no dark."""
+    rng = random.Random(seed); o, L = [], []
+    for n, (w, h, col, a) in enumerate([(11.5, 4.9, [.86, .26, .05, 1], t0), (10.2, 4.1, [1, .5, .1, 1], t0 + .9), (8.2, 3.1, [1, .74, .3, 1], t0 + 1.9), (5.6, 2.0, [1, .93, .7, 1], t0 + 2.7)]):
+        o.append(box(f"bed{n}", [0, 13.05 - .004 * n, 4.2], [w, .02, h], col, glow=1.2 + .1 * n, show=[r2(a), None], fade=r2(full - t0)))
+    rows = [2.7 + .8 * k for k in range(6)]                   # the last row stands over the screen's top edge
+    for k, z in enumerate(rows):
+        for j in range(12):
+            x = -5.3 + .96 * j + rng.uniform(-.3, .3); born = max(0, t0 + (full - t0) * k / (len(rows) - 1) + rng.uniform(-.3, .3)); m = rng.uniform(.9, 1.5)
+            for c, (kk, col) in enumerate([(1.0, [.95, .28, .05, 1]), (.55, [1, .75, .2, 1])]):
+                kv = [(r2(born + i * .3), [x + rng.uniform(-.08, .08), 13.0 - .03 * c - .002 * k, z + rng.uniform(-.1, .3) * m]) for i in range(int((sec - born) / .3) + 2)]
+                f = mv(f"bz{k}{j}{c}", [r2(.8 * kk * m), .06, r2(1.5 * kk * m)], col, kv, glow=1.1 if c == 0 else 1.3, linear=True, show=[r2(born), None], fade=.35); f["shape"] = "flame"; o.append(f)
+    # the light: stepped, since a light has no keys, and in few steps, since every light is worked out for every pixel (65 lost the GPU)
+    T1 = full + .9; n = 12; dt = (T1 - t0) / n
+    def lamp(a, b, u):
+        k = rng.uniform(.92, 1.06)
+        L.append(pt([rng.uniform(-1.5, 1.5), 9.5, 5.2], r2((.3 + 3.6 * u) * k), [r2(a), b], (1, .7, .36)))      # the fire, thrown down the hall
+        if u: L.append(pt([0, -8, 7.2], r2(3.2 * u * k), [r2(a), b], (1, .84, .58)))                            # its bounce off the ceiling: the walls, and the seat backs the camera sees
+    lamp(0, r2(t0), 0)
+    for i in range(n): u = (i + 1) / n; lamp(t0 + i * dt, r2(t0 + (i + 1) * dt), u * u * (3 - 2 * u))
+    lamp(T1, None, 1)
+    for j in range(30):                                        # embers over the whole face
+        x = rng.uniform(-5.6, 5.6); a = rng.uniform(t0, sec - .6); z = rng.uniform(2.4, 6.2)
+        o.append(mv(f"eb{j}", [.06, .06, .06], [1, .7, .25, 1], [(a, [x, 12.7, z]), (a + 2.4, [x + rng.uniform(-.9, .9), 12.2, z + 2.6])], glow=1.4, linear=True, show=[r2(a), r2(a + 2.2)]))
+    o.append(box("ceiling", [0, 0, 8.05], [17, 26.6, .1], [.2, .17, .15, 1], cutaway=True, show=[t0, None], fade=1.5))   # the dark shots have none; a lit hall needs one
+    return o, L
+
 def ebox(t=None, sec=4, seed=8):
     """The electrical box under the screen. t = when a shot hits it and it sparks."""
     o = [box("ebox", [.9, 12.95, 1.15], [.7, .2, .9], [.34, .35, .33, 1]), box("eboxd", [.9, 12.83, 1.15], [.5, .02, .7], [.45, .46, .42, 1]), box("epipe", [.9, 13.0, .4], [.07, .07, .8], [.4, .4, .4, 1])]; L = []

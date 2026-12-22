@@ -28,9 +28,11 @@ T = {"01": ("The photograph", "Pulls back from the photo and arcs to grown Mila,
 "C33": ("He keeps turning", "Locked on the hand."), "C34": ("The general dies", "The close-up from shot 13. The frame empties and his hat falls through it."),
 "C35": ("Crossfire", "Cranes up to her smile. The screen catches fire behind her. White."), "C36": ("His hand comes off", "Pushes past it to the reel, still turning."),
 "C37": ("The scarf", "Her seat folds. The camera sinks with the scarf."), "C38": ("FIN", "Anton alone with the scarf. Pulls back up the aisle."),
+"C39": ("The fire", "The reel runs out and there is no dark. Zooms out up the aisle as the fire takes the screen and lights the hall."),
 "D33": ("He gives her the dark", "Whips with his hand from the crank to the film."), "D34": ("The general escapes", "Low and locked. He crawls out without his hat."),
 "D35": ("He makes himself the target", "From the burning screen around to his calm face."), "D36": ("She looks back", "Over her shoulder. The flashes in the window stop."),
-"D37": ("His last act is his job", "Follows his hand to the film, then up to the photograph."), "D38": ("FIN", "Past the crank and out of the window. Nobody is left.")}
+"D37": ("His last act is his job", "Follows his hand to the film, then up to the photograph."), "D38": ("FIN", "Past the crank and out of the window. Nobody is left."),
+"D39": ("The fire", "The reel runs out and there is no dark. Zooms out over the empty rows as the fire takes the screen and lights the hall.")}
 C = {"02": [(1.6, 2.2, "Mila", "You still show their films.")], "03": [(1.4, 1.7, "Anton", "It kept you alive."), (3.2, 1.7, "Mila", "It kept you quiet.")],
 "04": [(.4, 1.8, "Anton", "What do you want, Mila?"), (3.2, 3.6, "Mila", "The governor. Five seconds' dark when the reel ends.")], "05": [(.7, 1.9, "Anton", "And if I refuse?")],
 "06": [(1.2, 2.2, "Mila", "Then I do it in the light.")], "07": [(3.2, 1.6, "Anton", "Five seconds.")]}
@@ -55,7 +57,7 @@ for k, n in SEC.items():
     shots[k] = dict(title=T[k][0], note=T[k][1], seconds=n, camera={q: v for q, v in d["cameras"][0].items() if q != "name"}, captions=[dict(at=a, len=l, who=w, line=x) for a, l, w, x in C.get(k, [])])
 sh = [f"{i:02d}" for i in range(1, 24)] + [f"B{i}" for i in range(24, 30)]
 SH = [f"{i:02d}" for i in range(1, 24)] + [f"S{i}" for i in range(24, 33)]
-json.dump(dict(title="Dark Times", aspect="21:9", shots=shots, cuts=dict(A=dict(title="The miss", shots=sh + ["A30", "A31", "A32", "A33", "A34", "A35", "A36"]), B=dict(title="The hit", shots=sh + ["B30", "B30b", "B31"]), C=dict(title="The general dies", shots=SH + [f"C{i}" for i in range(33, 39)]), D=dict(title="The general escapes", shots=SH + [f"D{i}" for i in range(33, 39)]))), open("film/film.json", "w"), separators=(",", ":"))
+json.dump(dict(title="Dark Times", aspect="21:9", shots=shots, cuts=dict(A=dict(title="The miss", shots=sh + ["A30", "A31", "A32", "A33", "A34", "A35", "A36"]), B=dict(title="The hit", shots=sh + ["B30", "B30b", "B31"]), C=dict(title="The general dies", shots=SH + [f"C{i}" for i in range(33, 40)]), D=dict(title="The general escapes", shots=SH + [f"D{i}" for i in range(33, 40)]))), open("film/film.json", "w"), separators=(",", ":"))
 for k in SEC:
     p = f"probe/sheet/t_{k}.jpg"
     if os.path.exists(p): subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", p, "-vf", "scale=352:-1", "-q:v", "4", f"film/{k}.jpg"])

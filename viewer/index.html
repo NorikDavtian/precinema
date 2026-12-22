@@ -206,7 +206,7 @@ const Gait=(()=>{
   const WALK=[[0,22,5,-17],[.1,21,16,0],[.18,13,14,0],[.33,-5,5,0],[.47,-14,9,7],[.5,-14,14,12],[.59375,-2,44,54],[.69,13,62,49],[.78,24,55,24],[.88,25,19,-10],[.96,23,5,-19],[1,22,5,-17]];
   const RUN=[[0,24,19,-6],[.08,22,37,0],[.15,19,44,2],[.24,6,37,14],[.35,-11,26,49],[.43,-9,52,70],[.5,0,76,85],[.65,27,98,76],[.75,40,75,32],[.86,34,29,-5],[.94,26,17,-10],[1,24,19,-6]];
   const RISE=[[0,81.8],[.1,81.5],[.2,80.3],[.3,79.8],[.4,81.6],[.5,83.5],[.6,85.1],[.7,85.8],[.8,86.35],[.9,84.45],[1,81.8]];   // a run's hip height over one step, where 85 stands straight
-  const LEG=.42,HIP=.9,SOLE=.06,TOE=.16,HEEL=.06,FADE=.3,STILL={still:true};   // the block figure at 1.75 m: thigh and shin, hip, and the foot around its ankle
+  const LEG=.42,HIP=.9,SOLE=.06,TOE=.16,HEEL=.06,FADE=.3,STILL={still:true},BENT=.08*180/Math.PI;   // the block figure at 1.75 m: thigh and shin, hip, and the foot around its ankle. BENT: a hanging elbow
   const {sin,cos,atan2,sqrt,min,max,abs,floor,round,PI}=Math,R=PI/180,TAU=PI*2;
   const mix=(a,b,w)=>a+(b-a)*w,clamp=(x,a,b)=>min(b,max(a,x)),smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x)},wrap=x=>x-floor(x);
   const sample=(rows,t)=>{   // piecewise cubic, flat where the direction turns
@@ -232,7 +232,7 @@ const Gait=(()=>{
 
   // One moment of a cycle. Lengths are for a figure 1.75 m tall; the legs are left, then right.
   function step(p,g){
-    if(g.still)return[0,0,0,0,0,0,0,0,0,0,0,4.6,0,4.6];
+    if(g.still)return[0,0,0,0,0,0,0,0,0,0,0,BENT,0,BENT];
     const run=g.run,T=run?RUN:WALK,C=g.v/g.f*g.ahead,size=min(1,abs(C)/(run?1.6:1.1))*(C<0?.4:1),full=run?.35:.59375;
     const D=run?clamp(.7/max(abs(C),.01),.15,full):full,E=C*D,land=E*(run?.36:.42);   // D: how long a foot stays down. E: how far the body goes over it
     const warp=q=>q<D?q*full/D:full+(q-D)*(1-full)/(1-D),lean=g.slope*(C<0?-1:1);
@@ -250,7 +250,7 @@ const Gait=(()=>{
     else{h=mix(stand(lead),lead.on&&half>.436?stand({...down(0),q:0}):0,half>.436?smooth((half-.436)/.064):0)}
     const a=p*TAU,out=[h-HIP,.0106*(run?1.25:2.3)*sin(a+.35),(run?7.2:4.3)*size*cos(a-.25),(run?7:1.5)*g.ahead];
     legs.forEach(l=>{const dy=h-l.y,z=l.z,far=reach(4),near=.95*far,d=Math.hypot(dy,z),dd=mix(min(far,d),d<near?d:far-(far-near)*Math.exp((near-d)/(far-near)),l.air||0),kn=Math.acos(clamp(dd*dd/(2*LEG*LEG)-1,-1,1)),th=atan2(z,dy)+kn/2;out.push(th/R,kn/R,l.ft-Math.atan(lean)/R)});
-    [0,.5].forEach(o=>{const b=cos(TAU*(p+o)-.19),e=cos(TAU*(p+o)-(run?.61:.52));out.push(-(run?13+31*b:(5+16*b)*size),run?82-16*e:mix(4.6,20-10*e,size))});
+    [0,.5].forEach(o=>{const b=cos(TAU*(p+o)-.19),e=cos(TAU*(p+o)-(run?.61:.52));out.push(-(run?13+31*b:(5+16*b)*size),run?82-16*e:mix(BENT,20-10*e,size))});
     return out}
 
   // the lowest corner of the feet under the hip, against a floor that rises by lean: halfway between two gaits it may sink
@@ -446,7 +446,8 @@ function act(T){ // who is visible and where everyone stands at scene time T
     else moving=!!w.mixer;
     if(w.limbs&&w.limbs.head)w.limbs.head.rotation.set(rad(val("nod")),rad(head),-rad(val("tilt")),"YXZ");if(w.sitHead)w.sitHead.rotation.y=rad(head);
     if(w.limbs&&w.o.pose!=="sit"){const c=val("crouch"),th=c*Math.PI/2,K=w.limbs.k,a2=val("arm2"),F=w.limbs.face;   // crouch: 0 stands, 1 sits, the feet stay put
-      const G=p&&p.length&&!c?Gait.at(w.gait||(w.gait=Gait.plan(p,K)),p,T):{pose:Gait.REST,phase:0,amount:0},q=G.pose,v=Math.sin(G.phase*Math.PI*2),go=G.amount;
+      const G=p&&p.length&&!c?Gait.at(w.gait||(w.gait=Gait.plan(p,K)),p,T):{pose:Gait.REST,phase:0,amount:0},q=G.pose.slice(),v=Math.sin(G.phase*Math.PI*2),go=G.amount,hold=1-Math.min(Math.max(Math.abs(arm),Math.abs(a2))/20,1);
+      [1,2,3].forEach(n=>q[n]*=hold);   // a reaching hand stays on what it reaches for: no sway, twist or lean from the walk
       w.limbs.legs.forEach((l,i)=>{const n=4+i*3;l.a.rotation.set(rad(q[n]),0,q[1]/.84);l.j.rotation.x=-rad(q[n+1]);l.f.rotation.x=-rad(q[n+2]+q[n]-q[n+1])});   // the legs lean back against the sway, so the feet stay
       w.limbs.arms.forEach((l,i)=>{l.a.rotation.x=rad(q[10+i*2]);l.j.rotation.x=rad(q[11+i*2])});
       w.limbs.up.rotation.set(-rad(lean+q[3]),rad(q[2]),0);w.limbs.hip.rotation.set(-rad(q[3]),rad(q[2]),0);   // the hips turn with the chest, or their edges cross

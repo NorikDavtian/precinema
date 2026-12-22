@@ -481,6 +481,8 @@ def act(T):
                 if "gait" not in w:
                     w["gait"] = gait.plan(path, k)
                 q, phase, go = gait.at(w["gait"], path, T)
+                hold = 1 - min(max(abs(arm), abs(val("arm2"))) / 20, 1)  # a reaching hand stays on what it reaches for
+                q = [v * hold if 1 <= n <= 3 else v for n, v in enumerate(q)]
             v = math.sin(phase * math.pi * 2)
             for n, (a_, j_, f_) in enumerate(L["legs"]):  # the legs lean back against the sway, so the feet stay
                 th, kn, ft = q[4 + n * 3:7 + n * 3]

@@ -184,12 +184,96 @@ function box(pos,size,color,rot,glow,shape){const c=color||[.5,.5,.52];
 function tag(text,y){const c=document.createElement("canvas");c.width=320;c.height=64;const x=c.getContext("2d");
   x.fillStyle="rgba(10,10,11,.72)";x.fillRect(0,8,320,48);x.fillStyle="#ededee";x.font="500 26px JetBrains Mono,monospace";x.textAlign="center";x.textBaseline="middle";x.fillText(text,160,33,300);
   const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false,transparent:true}));sp.scale.set(1.1,.22,1);sp.position.y=y;sp.renderOrder=5;tags.push(sp);return sp}
+// gait:start ── how a block figure walks and runs. Pure numbers: no scene, no clock, no state.
+// The two tables, the way they are sampled, the hip height taken from the standing leg and the two-bone
+// knee are ported from Gait Motion (github.com/na-bey/gait-motion). Its license, which goes with every copy:
+//   MIT License. Copyright (c) 2026 Gait Motion contributors
+//   Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+//   documentation files (the "Software"), to deal in the Software without restriction, including without limitation
+//   the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and
+//   to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+//   The above copyright notice and this permission notice shall be included in all copies or substantial portions
+//   of the Software.
+//   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO
+//   THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+//   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF
+//   CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+//   DEALINGS IN THE SOFTWARE.
+// Ours: the stride and the cadence come from the speed on the path, and the standing foot is held to one spot on the
+// floor. blender/gait.py is the same code for the Blender renderer: change both.
+const Gait=(()=>{
+  // one cycle of one leg, from its landing: [phase, thigh forward, knee bend, toe down], in degrees
+  const WALK=[[0,22,5,-17],[.1,21,16,0],[.18,13,14,0],[.33,-5,5,0],[.47,-14,9,7],[.5,-14,14,12],[.59375,-2,44,54],[.69,13,62,49],[.78,24,55,24],[.88,25,19,-10],[.96,23,5,-19],[1,22,5,-17]];
+  const RUN=[[0,24,19,-6],[.08,22,37,0],[.15,19,44,2],[.24,6,37,14],[.35,-11,26,49],[.43,-9,52,70],[.5,0,76,85],[.65,27,98,76],[.75,40,75,32],[.86,34,29,-5],[.94,26,17,-10],[1,24,19,-6]];
+  const RISE=[[0,81.8],[.1,81.5],[.2,80.3],[.3,79.8],[.4,81.6],[.5,83.5],[.6,85.1],[.7,85.8],[.8,86.35],[.9,84.45],[1,81.8]];   // a run's hip height over one step, where 85 stands straight
+  const LEG=.42,HIP=.9,SOLE=.06,TOE=.16,HEEL=.06,FADE=.3,STILL={still:true},BENT=.08*180/Math.PI;   // the block figure at 1.75 m: thigh and shin, hip, and the foot around its ankle. BENT: a hanging elbow
+  const {sin,cos,atan2,sqrt,min,max,abs,floor,round,PI}=Math,R=PI/180,TAU=PI*2;
+  const mix=(a,b,w)=>a+(b-a)*w,clamp=(x,a,b)=>min(b,max(a,x)),smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x)},wrap=x=>x-floor(x);
+  const sample=(rows,t)=>{   // piecewise cubic, flat where the direction turns
+    t=wrap(t);const n=rows.length-1;let i=0;while(rows[i+1][0]<t)i++;const a=rows[i],b=rows[i+1],h=b[0]-a[0],s=(t-a[0])/h;
+    const tan=(j,k)=>{j%=n;const p=j?rows[j-1]:rows[n-1],q=rows[j],r=rows[j+1],u=(q[k]-p[k])/(q[0]-p[0]+(j?0:1)),v=(r[k]-q[k])/(r[0]-q[0]);return u*v>0?2*u*v/(u+v):0};
+    return a.slice(1).map((_,m)=>{const k=m+1;return mix(a[k],b[k],s*s*(3-2*s))+h*s*(1-s)*((1-s)*tan(i,k)-s*tan(i+1,k))})};
+  // where the ankle is over a planted foot pitched toe down by d: [ahead of its flat place, above the floor]. It rolls over its heel or its toe
+  const ankle=d=>{const c=cos(d*R),s=sin(d*R);return d>0?[TOE-TOE*c+SOLE*s,TOE*s+SOLE*c]:[-HEEL+HEEL*c+SOLE*s,SOLE*c-HEEL*s]};
+  const reach=knee=>LEG*sqrt(2+2*cos(knee*R));
+
+  // Plan a path once: for each key, how the figure moves until the next one. k is the figure's height over 1.75 m.
+  function plan(path,k){
+    const S=path.map((a,i)=>{const b=path[i+1];if(!b)return STILL;const dt=b.t-a.t,x=b.pos[0]-a.pos[0],y=b.pos[1]-a.pos[1],z=b.pos[2]-a.pos[2],d=Math.hypot(x,y,z),flat=Math.hypot(x,y);
+      if(!(dt>0)||d<=.01||flat<=.01)return STILL;
+      const v=flat/dt/k,run=a.gait?a.gait==="run":v>2.1,face=a.facing!=null?a.facing:null,ahead=face==null?1:cos(face*R-atan2(-x,y));   // which way it looks against which way it goes
+      return{t:a.t,dt,v,run,ahead,slope:z/flat,f:run?1.2+.06*v:max(.8*sqrt(v),v/1.45)}});   // steps a second: a person's own, longer strides the faster they go
+    for(let i=0;i<S.length;i++){if(S[i].still)continue;let j=i,n=0;while(!S[j].still)n+=S[j].f*S[j].dt,j++;
+      // set off and stop as the feet pass each other: a whole number of steps, or none when there is no time for one
+      const steps=max(1,round(2*n)),fit=steps/2/n;let at=floor((abs(path[i].pos[0])+abs(path[i].pos[1]))*10)%2?.75:.25;
+      const none=steps===1&&fit>1&&S[i].f*fit>1.7;
+      for(let m=i;m<j;m++){if(none)S[m]=STILL;else{S[m].f*=fit;S[m].at=at;at+=S[m].f*S[m].dt}}i=j-1}
+    return S}
+
+  // One moment of a cycle. Lengths are for a figure 1.75 m tall; the legs are left, then right.
+  function step(p,g){
+    if(g.still)return[0,0,0,0,0,0,0,0,0,0,0,BENT,0,BENT];
+    const run=g.run,T=run?RUN:WALK,C=g.v/g.f*g.ahead,size=min(1,abs(C)/(run?1.6:1.1))*(C<0?.4:1),full=run?.35:.59375;
+    const D=run?clamp(.7/max(abs(C),.01),.15,full):full,E=C*D,land=E*(run?.36:.42);   // D: how long a foot stays down. E: how far the body goes over it
+    const warp=q=>q<D?q*full/D:full+(q-D)*(1-full)/(1-D),lean=g.slope*(C<0?-1:1);
+    const read=q=>{const[th,kn,ft]=sample(T,q);return{th,kn,ft:ft*size,z:LEG*(sin(th*R)+sin((th-kn)*R)),up:LEG*(cos(th*R)+cos((th-kn)*R))}};
+    const half=wrap(p*2)/2,bob=q=>HIP*sample(RISE,2*(q<D?q*full/D:full+(q-D)*(.5-full)/(.5-D)))[0]/85;
+    const down=q=>{const r=read(warp(q)),[dz,y]=ankle(r.ft),z=land-C*q+dz;return{...r,z,y:y+lean*(land-C*q)}};
+    const legs=[0,.5].map(o=>{const q=wrap(p+o);if(q<D)return{...down(q),q,on:1};
+      const w=(q-D)/(1-D),r=read(warp(q)),off=down(D-1e-6),on=down(0),s=clamp(C/(run?1.6:1.05),-1,run?1.2:1.4),a=read(full),b=read(0);
+      const floorY=ankle(r.ft)[1],hip=run?bob(wrap(q*2)/2):.89,free=smooth((q-D)/.06)*smooth((1-q)/.055);
+      const z=r.z*s+mix(off.z-a.z*s,on.z-b.z*s,smooth(w));
+      return{...r,z,y:floorY+free*max(run?.023:.012,(hip-r.up-floorY)*(run?1:max(.35,size)))+lean*mix(land-E,land,w),q,air:smooth(w*5)*smooth(5-w*5)}});
+    const stand=l=>l.y+sqrt(max(.01,reach(l.kn)**2-l.z*l.z)),most=l=>l.y+sqrt(max(.01,reach(4)**2-l.z*l.z));
+    let h;const lead=legs[p<.5?0:1],rear=legs[p<.5?1:0];
+    if(run){const sink=[0,.25,.5,.75,1].reduce((m,u)=>max(m,bob(u*D*.9999)-most(down(u*D*.9999))),0);h=bob(half)-sink}   // a long stride rides lower, so the leg reaches at both ends
+    else{h=mix(stand(lead),lead.on&&half>.436?stand({...down(0),q:0}):0,half>.436?smooth((half-.436)/.064):0)}
+    const a=p*TAU,out=[h-HIP,.0106*(run?1.25:2.3)*sin(a+.35),(run?7.2:4.3)*size*cos(a-.25),(run?7:1.5)*g.ahead];
+    legs.forEach(l=>{const dy=h-l.y,z=l.z,far=reach(4),near=.95*far,d=Math.hypot(dy,z),dd=mix(min(far,d),d<near?d:far-(far-near)*Math.exp((near-d)/(far-near)),l.air||0),kn=Math.acos(clamp(dd*dd/(2*LEG*LEG)-1,-1,1)),th=atan2(z,dy)+kn/2;out.push(th/R,kn/R,l.ft-Math.atan(lean)/R)});
+    [0,.5].forEach(o=>{const b=cos(TAU*(p+o)-.19),e=cos(TAU*(p+o)-(run?.61:.52));out.push(-(run?13+31*b:(5+16*b)*size),run?82-16*e:mix(BENT,20-10*e,size))});
+    return out}
+
+  // the lowest corner of the feet under the hip, against a floor that rises by lean: halfway between two gaits it may sink
+  const under=(o,lean)=>min(...[4,7].flatMap(i=>{const a=o[i]*R,b=a-o[i+1]*R,c=cos(o[i+2]*R),s=sin(o[i+2]*R),z=LEG*(sin(a)+sin(b)),y=-LEG*(cos(a)+cos(b));
+    return[TOE,-HEEL].map(e=>y-e*s-SOLE*c-lean*(z+e*c-SOLE*s))}));
+
+  // The figure at time T: hip up, sway to its left, chest turn, lean, then thigh, knee, foot for each leg and
+  // shoulder, elbow for each arm (meters at 1.75 m, degrees). `amount` is 0 standing, 1 moving; `phase` counts cycles.
+  function at(S,path,T){
+    let i=0;while(i<path.length-1&&T>=path[i+1].t)i++;const g=T<path[i].t?STILL:S[i],x=T-path[i].t;
+    const from=i?S[i-1]:path[0].t>0&&x>=0?STILL:g,fade=g===from?1:smooth(x/min(FADE,g.dt||FADE));
+    const p=g.still?(from.still?0:from.at+from.f*from.dt):g.at+g.f*x,A=step(wrap(p),g);
+    if(fade>=1)return{pose:A,phase:p,amount:g.still?0:1};
+    const B=step(wrap(p),from),pose=A.map((v,n)=>mix(B[n],v,fade)),tilt=q=>q.still?0:q.slope*(q.ahead<0?-1:1);
+    pose[0]=max(pose[0],-HIP-under(pose,mix(tilt(from),tilt(g),fade)));return{pose,phase:p,amount:mix(from.still?0:1,g.still?0:1,fade)}}
+  return{plan,at,step,REST:step(0,STILL)}})();
+// gait:end
 function mannequin(o){const k=(o.height||1.75)/1.75,b={slim:.85,heavy:1.28}[o.build]||1,sit=o.pose==="sit",c=o.color||[.6,.6,.62,1],al=c[3]==null?1:c[3];
   const sk=o.skin?[...o.skin,al]:c,dk=[c[0]*.5,c[1]*.5,c[2]*.5,al],hc=o.hair_color?[...o.hair_color,al]:[c[0]*.3,c[1]*.3,c[2]*.3,al];
   const g=new THREE.Group(),root=new THREE.Group(),up=new THREE.Group();root.scale.setScalar(k);g.add(root);up.position.y=.9;root.add(up);   // up: everything above the hips, so a figure can lean
   const P=(geo,col,x,y,z,par)=>{const m=new THREE.Mesh(geo,mat(col));m.material.flatShading=true;m.material.side=THREE.DoubleSide;m.position.set(x,y,z);(par||root).add(m);return m};
   const cyl=(rt,rb,h,n,open)=>new THREE.CylinderGeometry(rt,rb,h,n||6,1,!!open),ico=(r,d)=>new THREE.IcosahedronGeometry(r,d||0),bx=(x,y,z)=>new THREE.BoxGeometry(x,y,z);
-  P(cyl(.2*b,.15*b,.52),c,0,.27,0,up).scale.z=.62;P(cyl(.15*b,.16*b,.16),dk,0,.9,0).scale.z=.62;
+  P(cyl(.2*b,.15*b,.52),c,0,.27,0,up).scale.z=.62;const hip=P(cyl(.15*b,.16*b,.16),dk,0,.9,0);hip.scale.z=.62;
   P(cyl(.05,.05,.08),sk,0,.57,0,up);const head=new THREE.Group();head.position.y=.6;up.add(head);   // the head turns on the neck
   P(ico(.115,1),sk,0,.12,0,head);P(cyl(.006,.018,.044,4),sk,0,.1,-.104,head);   // the nose: a small wedge with its ridge forward, clear of the brows
   const face={},extra=[],red=[.8,.04,.05,al];
@@ -198,8 +282,8 @@ function mannequin(o){const k=(o.height||1.75)/1.75,b={slim:.85,heavy:1.28}[o.bu
     P(bx(.036,.009,.014),[.4,.14,.13,al],0,.05,-.097,head);Object.values(face).forEach(m=>m.userData.home=m.position.clone())}
   else [-1,1].forEach(d=>P(bx(.028,.02,.02),hc,d*.042,.14,-.106,head));
   const limb=(par,x,y,r,l1,l2,col,end)=>{const a=new THREE.Group();a.position.set(x,y,0);par.add(a);P(cyl(r,r*.85,l1),col,0,-l1/2,0,a);
-    const j=new THREE.Group();j.position.y=-l1;a.add(j);P(cyl(r*.85,r*.7,l2),col,0,-l2/2,0,j);end(j,l2);return{a,j}};
-  const legs=[-1,1].map(d=>limb(root,d*.09*b,.9,.075*b,.42,.42,dk,(j,l)=>P(bx(.09,.06,.22),hc,0,-l-.03,-.05,j)));
+    const j=new THREE.Group();j.position.y=-l1;a.add(j);P(cyl(r*.85,r*.7,l2),col,0,-l2/2,0,j);return{a,j,f:end(j,l2)}};
+  const legs=[-1,1].map(d=>limb(root,d*.09*b,.9,.075*b,.42,.42,dk,(j,l)=>{const f=new THREE.Group();f.position.y=-l;j.add(f);P(bx(.09,.06,.22),hc,0,-.03,-.05,f);return f}));   // f: the ankle
   const arms=[-1,1].map(d=>limb(up,d*(.2*b+.05),.5,.05*b,.29,.27,c,(j,l)=>P(ico(.045),sk,0,-l-.03,0,j)));
   let tail=null;
   if(o.hair){P(new THREE.SphereGeometry(.132,8,5,Math.PI/8,Math.PI*2,0,Math.PI*.5),hc,0,.12,0,head).rotation.x=.61;   // a flat side forward and tipped back: the fringe clears the brows, the back covers the nape
@@ -213,7 +297,7 @@ function mannequin(o){const k=(o.height||1.75)/1.75,b={slim:.85,heavy:1.28}[o.bu
   if(o.coat&&!sit)P(cyl(.16*b,.25*b,.5,6,true),c,0,.68,0).scale.z=.7;
   if(sit){root.position.y=-.43*k;legs.forEach(l=>{l.a.rotation.x=Math.PI/2;l.j.rotation.x=-Math.PI/2});arms.forEach(l=>{l.a.rotation.x=.45;l.j.rotation.x=.7})}
   if(o.name&&o.label!==false)g.add(tag(o.label||o.name,(sit?1.5:1.98)*k));
-  g.userData.limbs={legs,arms,up,head,root,tail,face,extra,k};return g}
+  g.userData.limbs={legs,arms,up,hip,head,root,tail,face,extra,k};return g}
 function standIn(o,holder,w){ // the rigged model replaces the block figure once it has loaded
   new THREE.GLTFLoader().load("standin.glb",g=>{const m=g.scene,b=new THREE.Box3().setFromObject(m),s=(o.height||1.75)/(b.max.y-b.min.y);
     const c=o.color||[.9,.9,.9];m.traverse(n=>{if(!n.isMesh)return;if(!n.geometry.attributes.normal)n.geometry.computeVertexNormals();
@@ -361,16 +445,17 @@ function act(T){ // who is visible and where everyone stands at scene time T
       const f=moving&&a.facing==null?Math.atan2(-(B.x-A.x),-(B.z-A.z)):rad(a.facing!=null?(b.facing==null?a.facing:val("facing")):(w.o.facing||0));w.node.rotation.y=f;if(w.sit){const down=a.pose==="sit";w.sit.visible=down;w.body.visible=!down}}
     else moving=!!w.mixer;
     if(w.limbs&&w.limbs.head)w.limbs.head.rotation.set(rad(val("nod")),rad(head),-rad(val("tilt")),"YXZ");if(w.sitHead)w.sitHead.rotation.y=rad(head);
-    if(w.limbs&&w.o.pose!=="sit"){const v=moving?Math.sin(dist/1.4*Math.PI*2):0;   // a stride every 1.4 m
-      w.limbs.legs.forEach((l,i)=>{const q=i?-v:v;l.a.rotation.x=q*.55;l.j.rotation.x=-Math.max(0,-q)*.8});
-      w.limbs.arms.forEach((l,i)=>{const q=i?v:-v;l.a.rotation.x=q*.45;l.j.rotation.x=moving?.3:.08});
-      w.limbs.up.rotation.x=-rad(lean);
-      const c=val("crouch"),th=c*Math.PI/2,K=w.limbs.k,a2=val("arm2"),F=w.limbs.face;   // crouch: 0 stands, 1 sits, the feet stay put
-      w.limbs.root.position.set(0,-.42*(1-Math.cos(th))*K,.42*Math.sin(th)*K);
-      if(c){w.limbs.legs.forEach(l=>{l.a.rotation.x=th;l.j.rotation.x=-th});w.limbs.arms.forEach(l=>{l.a.rotation.x=.45*c;l.j.rotation.x=.7*c})}
+    if(w.limbs&&w.o.pose!=="sit"){const c=val("crouch"),th=c*Math.PI/2,K=w.limbs.k,a2=val("arm2"),F=w.limbs.face;   // crouch: 0 stands, 1 sits, the feet stay put
+      const G=p&&p.length&&!c?Gait.at(w.gait||(w.gait=Gait.plan(p,K)),p,T):{pose:Gait.REST,phase:0,amount:0},q=G.pose.slice(),v=Math.sin(G.phase*Math.PI*2),go=G.amount,hold=1-Math.min(Math.max(Math.abs(arm),Math.abs(a2))/20,1);
+      [1,2,3].forEach(n=>q[n]*=hold);   // a reaching hand stays on what it reaches for: no sway, twist or lean from the walk
+      w.limbs.legs.forEach((l,i)=>{const n=4+i*3;l.a.rotation.set(rad(q[n]),0,q[1]/.84);l.j.rotation.x=-rad(q[n+1]);l.f.rotation.x=-rad(q[n+2]+q[n]-q[n+1])});   // the legs lean back against the sway, so the feet stay
+      w.limbs.arms.forEach((l,i)=>{l.a.rotation.x=rad(q[10+i*2]);l.j.rotation.x=rad(q[11+i*2])});
+      w.limbs.up.rotation.set(-rad(lean+q[3]),rad(q[2]),0);w.limbs.hip.rotation.set(-rad(q[3]),rad(q[2]),0);   // the hips turn with the chest, or their edges cross
+      w.limbs.root.position.set(-q[1]*K,(q[0]-.42*(1-Math.cos(th)))*K,.42*Math.sin(th)*K);
+      if(c){w.limbs.legs.forEach(l=>{l.a.rotation.x=th;l.j.rotation.x=-th;l.f.rotation.x=0});w.limbs.arms.forEach(l=>{l.a.rotation.x=.45*c;l.j.rotation.x=.7*c})}
       if(arm){w.limbs.arms[1].a.rotation.x=rad(arm);w.limbs.arms[1].j.rotation.x=rad(val("elbow",6))}
       if(a2){w.limbs.arms[0].a.rotation.x=rad(a2);w.limbs.arms[0].j.rotation.x=rad(val("elbow2",6))}
-      if(w.limbs.tail)w.limbs.tail.rotation.set(moving?-.45-.12*Math.abs(v):-.12,0,moving?-.3*v:-.04*Math.sin(T*2.1));
+      if(w.limbs.tail)w.limbs.tail.rotation.set(-.12-go*(.33+.12*Math.abs(v)),0,-.3*v*go-.04*Math.sin(T*2.1)*(1-go));
       if(F.p1){const sm=val("smile"),br=val("brow"),ex=val("eyes"),ey=val("eyesv");[-1,1].forEach(d=>{let q=F["l"+d],h=q.userData.home;
         q.position.set(h.x+d*.006*Math.max(sm,0),h.y+.013*sm,h.z);q.rotation.z=d*.6*sm;q=F["b"+d];q.position.y=q.userData.home.y-.008*br;q.rotation.z=d*.45*br;
         q=F["p"+d];h=q.userData.home;q.position.set(h.x+.009*ex,h.y+.005*ey,h.z)})}}

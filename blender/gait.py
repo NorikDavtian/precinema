@@ -30,7 +30,8 @@ RUN = [(0, 24, 19, -6), (0.08, 22, 37, 0), (0.15, 19, 44, 2), (0.24, 6, 37, 14),
 RISE = [(0, 81.8), (0.1, 81.5), (0.2, 80.3), (0.3, 79.8), (0.4, 81.6), (0.5, 83.5), (0.6, 85.1), (0.7, 85.8), (0.8, 86.35), (0.9, 84.45), (1, 81.8)]
 LEG, HIP, SOLE, TOE, HEEL = 0.42, 0.9, 0.06, 0.16, 0.06  # the block figure at 1.75 m: thigh and shin, hip, and the foot around its ankle
 FADE = 0.3  # seconds from one way of moving to the next
-REST = [0.0] * 11 + [4.6, 0.0, 4.6]
+BENT = 0.08 * 180 / pi  # a hanging elbow
+REST = [0.0] * 11 + [BENT, 0.0, BENT]
 
 
 def mix(a, b, w):
@@ -181,7 +182,7 @@ def step(p, g):
         out += [(atan2(z, dy) + kn / 2) * 180 / pi, kn * 180 / pi, l["ft"] - atan(lean) * 180 / pi]
     for o in (0, 0.5):
         b, e = cos(2 * pi * (p + o) - 0.19), cos(2 * pi * (p + o) - (0.61 if run else 0.52))
-        out += [-(13 + 31 * b if run else (5 + 16 * b) * size), 82 - 16 * e if run else mix(4.6, 20 - 10 * e, size)]
+        out += [-(13 + 31 * b if run else (5 + 16 * b) * size), 82 - 16 * e if run else mix(BENT, 20 - 10 * e, size)]
     return out
 
 

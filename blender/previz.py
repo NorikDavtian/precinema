@@ -13,6 +13,9 @@ then cut.mp4 (every shot joined) and sheet.png (every still in a row).
 import bpy, json, math, os, shutil, subprocess, sys
 from mathutils import Quaternion, Vector
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gait  # the walk and the run, the same as the viewer's
+
 argv = sys.argv[sys.argv.index("--") + 1:]
 scene_path, out_dir = argv[0], argv[1]
 stills_only = "--stills-only" in argv
@@ -218,7 +221,7 @@ def figure(name, o, pose, parent):
         return P(bpy.ops.mesh.primitive_cube_add, col, x, y, z, par, (sx, sz, sy), size=1)
 
     cyl(c, 0.2 * b, 0.15 * b, 0.52, 0, 0.27, 0, up, scale=(1, 0.62, 1))
-    cyl(dk, 0.15 * b, 0.16 * b, 0.16, 0, 0.9, 0, scale=(1, 0.62, 1))
+    hip = cyl(dk, 0.15 * b, 0.16 * b, 0.16, 0, 0.9, 0, scale=(1, 0.62, 1))
     cyl(sk, 0.05, 0.05, 0.08, 0, 0.57, 0, up)
     head = empty(name + ".head", up, (0, 0, 0.6))  # the head turns on the neck
     ico(sk, 0.115, 0, 0.12, 0, head, sub=2)
@@ -247,8 +250,10 @@ def figure(name, o, pose, parent):
     legs, arms = [], []
     for d in (-1, 1):
         a, j = limb(root, d * 0.09 * b, 0.9, 0.075 * b, 0.42, 0.42, dk)
-        bx(hc, 0.09, 0.06, 0.22, 0, -0.45, -0.05, j)
-        legs.append((a, j))
+        f = empty(name + ".ankle", j, (0, 0, -0.42))
+        bx(hc, 0.09, 0.06, 0.22, 0, -0.03, -0.05, f)
+        a.rotation_mode = "ZYX"  # the order the viewer turns things in
+        legs.append((a, j, f))
     for d in (-1, 1):
         a, j = limb(up, d * (0.2 * b + 0.05), 0.5, 0.05 * b, 0.29, 0.27, c)
         ico(sk, 0.045, 0, -0.30, 0, j)
@@ -282,11 +287,12 @@ def figure(name, o, pose, parent):
         cyl(c, 0.16 * b, 0.25 * b, 0.5, 0, 0.68, 0, open_=True, scale=(1, 0.7, 1))
     if sit:
         root.location.z = -0.43 * k
-        for a, j in legs:
+        for a, j, _ in legs:
             a.rotation_euler.x, j.rotation_euler.x = math.pi / 2, -math.pi / 2
         for a, j in arms:
             a.rotation_euler.x, j.rotation_euler.x = 0.45, 0.7
-    return {"root": root, "legs": legs, "arms": arms, "up": up, "head": head, "tail": bpy.data.objects.get(name + ".tail"), "face": face, "extra": extra, "k": k}
+    up.rotation_mode = hip.rotation_mode = "ZYX"
+    return {"root": root, "hip": hip, "legs": legs, "arms": arms, "up": up, "head": head, "tail": bpy.data.objects.get(name + ".tail"), "face": face, "extra": extra, "k": k}
 
 
 def glb_figure(name, path, height, color, parent):
@@ -469,27 +475,33 @@ def act(T):
             h.rotation_euler = (rad(val("nod")), rad(val("tilt")), rad(head))
         L = w["limbs"]
         if L:
-            v = math.sin(dist / 1.4 * math.pi * 2) if moving else 0.0  # a stride every 1.4 m
-            for n, (a_, j_) in enumerate(L["legs"]):
-                q = -v if n else v
-                a_.rotation_euler.x, j_.rotation_euler.x = q * 0.55, -max(0.0, -q) * 0.8
+            c, k = val("crouch"), L["k"]  # crouch: 0 stands, 1 sits, anything between hovers; the feet stay where they are
+            q, phase, go = gait.REST, 0.0, 0.0
+            if path and not c:
+                if "gait" not in w:
+                    w["gait"] = gait.plan(path, k)
+                q, phase, go = gait.at(w["gait"], path, T)
+                hold = 1 - min(max(abs(arm), abs(val("arm2"))) / 20, 1)  # a reaching hand stays on what it reaches for
+                q = [v * hold if 1 <= n <= 3 else v for n, v in enumerate(q)]
+            v = math.sin(phase * math.pi * 2)
+            for n, (a_, j_, f_) in enumerate(L["legs"]):  # the legs lean back against the sway, so the feet stay
+                th, kn, ft = q[4 + n * 3:7 + n * 3]
+                a_.rotation_euler, j_.rotation_euler.x, f_.rotation_euler.x = (rad(th), -q[1] / 0.84, 0), -rad(kn), -rad(ft + th - kn)
             for n, (a_, j_) in enumerate(L["arms"]):
-                q = v if n else -v
-                a_.rotation_euler.x, j_.rotation_euler.x = q * 0.45, (0.3 if moving else 0.08)
-            L["up"].rotation_euler.x = -rad(lean)
+                a_.rotation_euler.x, j_.rotation_euler.x = rad(q[10 + n * 2]), rad(q[11 + n * 2])
+            L["up"].rotation_euler = (-rad(lean + q[3]), 0, rad(q[2]))
+            L["hip"].rotation_euler = (-rad(q[3]), 0, rad(q[2]))  # the hips turn with the chest, or their edges cross
             if L.get("tail"):  # lifts behind her when she walks, sways with the stride
-                L["tail"].rotation_euler = (-0.45 - 0.12 * abs(v) if moving else -0.12, 0.0, 0.0)
-                L["tail"].rotation_euler.y = 0.3 * v if moving else 0.04 * math.sin(T * 2.1)
+                L["tail"].rotation_euler = (-0.12 - go * (0.33 + 0.12 * abs(v)), 0.3 * v * go + 0.04 * math.sin(T * 2.1) * (1 - go), 0.0)
             if arm:
                 L["arms"][1][0].rotation_euler.x, L["arms"][1][1].rotation_euler.x = rad(arm), rad(val("elbow", 6))
             if val("arm2"):
                 L["arms"][0][0].rotation_euler.x, L["arms"][0][1].rotation_euler.x = rad(val("arm2")), rad(val("elbow2", 6))
-            c = val("crouch")  # 0 stands, 1 sits, anything between hovers; the feet stay where they are
-            th, k = c * math.pi / 2, L["k"]
-            L["root"].location = (0, -0.42 * math.sin(th) * k, -0.42 * (1 - math.cos(th)) * k)
+            th = c * math.pi / 2
+            L["root"].location = (-q[1] * k, -0.42 * math.sin(th) * k, (q[0] - 0.42 * (1 - math.cos(th))) * k)
             if c:
-                for a_, j_ in L["legs"]:
-                    a_.rotation_euler.x, j_.rotation_euler.x = th, -th
+                for a_, j_, f_ in L["legs"]:
+                    a_.rotation_euler.x, j_.rotation_euler.x, f_.rotation_euler.x = th, -th, 0
                 for n, (a_, j_) in enumerate(L["arms"]):
                     if not (arm if n else val("arm2")):
                         a_.rotation_euler.x, j_.rotation_euler.x = 0.45 * c, 0.7 * c

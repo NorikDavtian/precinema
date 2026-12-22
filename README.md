@@ -145,6 +145,7 @@ and a half minutes to build and then about 1.5 seconds a frame.
 |---|---|
 | `viewer/index.html` | The live 3D viewer |
 | `blender/previz.py` | The headless Blender renderer |
+| `blender/gait.py` | How a figure walks and runs, the same as in the viewer. Ported from [Gait Motion](https://github.com/na-bey/gait-motion), MIT |
 | `plugin/skills/` | The film crew as skills: 28 roles, `film-crew`, which runs them, and `precinema`. `.claude/skills` links here |
 | `.claude-plugin/marketplace.json`, `plugin/.claude-plugin/plugin.json` | The plugin that installs them |
 | `films/no-dark/` | A whole film: generators, 62 scene files, the player with four endings, the music and its credits |

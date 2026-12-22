@@ -56,7 +56,7 @@ Both the viewer and Blender draw it.
 | `coat` | `true` for a long coat |
 | `skin`, `hair_color` | `[r, g, b]` |
 | `label` | Name tag text in the viewer's free orbit; `false` hides it. Defaults to `name` |
-| `path` | `[{t, pos, facing, pose, lean, arm, head}]`: walk between keys |
+| `path` | `[{t, pos, facing, pose, gait, lean, arm, head}]`: walk or run between keys |
 | `glb` | A rigged model to use in place of a standing figure. The viewer loads `viewer/standin.glb`; Blender loads the file at this path and holds its first pose |
 
 On a path, a figure turns to face where it walks unless the key sets `facing`. `pose: "sit"`
@@ -73,6 +73,28 @@ More path keys, all blended between keys and 0 when left out:
 | `arm2`, `elbow2` | The same for the left arm |
 | `nod`, `tilt` | Head up (positive) or down; head toward a shoulder |
 | `smile`, `brow`, `eyes`, `eyesv` | With `face`: mouth up or down, brows angry (positive) or worried, eyes sideways, eyes up. About -1 to 1 |
+
+### How a figure walks
+
+Keys say where a figure is and when; the legs follow from that. Both renderers draw the same pose for
+the same moment, and a moment always gives the same pose, so scrubbing works.
+
+- **Walk or run.** Up to 2.1 m/s it walks, above that it runs. `gait: "walk"` or `gait: "run"` on a key
+  decides for the stretch that starts there. The speeds are for a figure 1.75 m tall and scale with `height`.
+- **Stride.** The faster it goes, the longer the stride and the quicker the steps: a walk at 1.3 m/s takes about
+  1.4 m for two steps, a run at 4.5 m/s about 3 m.
+- **Feet.** The foot that carries the weight stays where it landed while the body passes over it, and follows
+  the floor when the path climbs or drops. A stretch that goes against `facing` is walked backward.
+- **Setting off and stopping.** Every walk starts and ends as the feet pass each other, and the pose settles in
+  0.3 seconds. A move too short for one step is made standing.
+- **Reaching.** With `arm` or `arm2` raised, the walk doesn't sway, twist or lean the body, so a hand stays on
+  what it holds.
+
+Limits: a figure that moves sideways steps in place, so its feet slide. A figure with `crouch` above 0 keeps its
+legs in the crouch and slides. A `glb` model plays its own walk.
+
+The walk and run are ported from [Gait Motion](https://github.com/na-bey/gait-motion) (MIT). Its notice is in the
+code: the `gait:start` block of `viewer/index.html`, and `blender/gait.py`. Change the two together.
 
 ## Lights
 

@@ -2,6 +2,7 @@
 
 ## 2026-12-22
 
+- Block figures walk with their feet on the floor, and run. The heel lands, the knee gives, the foot stays where it landed, and stride and pace follow the speed on the path. Above 2.1 m/s a figure runs, or `gait` on a key decides. The viewer and the Blender renderer move the same way, and Dark Times plays with the new walk (#35).
 - Dark Times endings C and D close one shot past FIN: the camera zooms out as the fire takes the whole screen and lights the hall, the opposite of the dark. Both run 2:47 now, and the film is 62 shots (#34).
 
 ## 2026-12-21

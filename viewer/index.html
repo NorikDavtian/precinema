@@ -268,6 +268,83 @@ const Gait=(()=>{
     pose[0]=max(pose[0],-HIP-under(pose,mix(tilt(from),tilt(g),fade)));return{pose,phase:p,amount:mix(from.still?0:1,g.still?0:1,fade)}}
   return{plan,at,step,REST:step(0,STILL)}})();
 // gait:end
+// cutout:start ── which picture of a sheet a camera sees. Pure numbers.
+// An angle is where the character looks, seen from the camera: 0 at it, 90 toward the right of the frame, 180 away.
+const Cutout=(()=>{
+  const SIDES={front:0,front_right:45,right:90,back_right:135,back:180,back_left:-135,left:-90,front_left:-45},R=Math.PI/180;
+  const off=(a,b)=>Math.abs(((a-b)%360+540)%360-180);
+  // the nearest view, mirrored when the sheet has only the other side; the sheet's own side wins a tie
+  function pick(views,a){let best=null;for(const k in SIDES)if(views[k])for(const flip of[false,true]){const d=off(a,flip?-SIDES[k]:SIDES[k])+(flip?.5:0);if(!best||d<best.d)best={k,flip,d}}return best}
+  // a point d down a leg (meters at 1.75 m, from the hip): [forward, up, how far that part has swung forward]
+  function leg(d,th,kn,toe){const L=.42,a=th*R,b=(th-kn)*R,c=-toe*R,near=(x,e)=>{const u=Math.min(Math.max((d-x+e)/(2*e),0),1);return u*u*(3-2*u)};
+    const swing=a+(b-a)*near(L,.05)+(c-b)*near(2*L,.02),u=Math.min(d,L),v=Math.min(Math.max(d-L,0),L),w=Math.max(d-2*L,0);
+    return[Math.sin(a)*u+Math.sin(b)*v+Math.sin(c)*w,-Math.cos(a)*u-Math.cos(b)*v-Math.cos(c)*w,swing]}
+  return{SIDES,pick,leg}})();
+// cutout:end
+// pictures for cutouts and portraits: loaded once, shared by every shot
+let artBase="",stuck={};const arts=new Map();
+const artUrl=src=>/^(data:|blob:|https?:|\/)/.test(src)?src:artBase+src;
+function art(src){const u=artUrl(src);if(!arts.has(u))arts.set(u,new Promise((ok,no)=>{const im=new Image();im.onload=()=>{
+    const tx=new THREE.Texture(im);tx.minFilter=THREE.LinearMipmapLinearFilter;tx.anisotropy=8;tx.needsUpdate=true;
+    let mid=.5,solid=false;try{const c=document.createElement("canvas"),w=c.width=64,h=c.height=128,q=c.getContext("2d");q.drawImage(im,0,0,w,h);const px=q.getImageData(0,0,w,h).data;
+      let n=0,sum=0;for(let y=60;y<72;y++)for(let x=0;x<w;x++)if(px[(y*w+x)*4+3]>128){n++;sum+=x+.5}if(n)mid=sum/n/w;   // the middle of the hips: a backpack or a hand does not push the body off its mark
+      solid=[0,w-1,(h-1)*w,h*w-1].every(i=>px[i*4+3]>250)}catch(e){}
+    ok({tx,im,mid,solid,ratio:im.width/im.height})};im.onerror=()=>no(Error("No picture "+src));im.src=u}));return arts.get(u)}
+const cardMat=()=>new THREE.MeshLambertMaterial({alphaTest:.6,vertexColors:true,side:THREE.DoubleSide});
+const wear=(m,tx)=>{if(m.material.map!==tx){const first=!m.material.map;m.material.map=tx;if(first)m.material.needsUpdate=true}};
+function sheet(strips,cols,rows){const g=new THREE.BufferGeometry(),n=strips*(cols+1)*(rows+1),ix=[];
+  for(let s=0;s<strips;s++)for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const a=s*(cols+1)*(rows+1)+r*(cols+1)+c,b=a+cols+1;ix.push(a,b,a+1,b,b+1,a+1)}
+  [["position",3],["normal",3],["color",3],["uv",2]].forEach(([k,z])=>g.setAttribute(k,new THREE.BufferAttribute(new Float32Array(n*z),z)));g.setIndex(ix);
+  for(let i=0;i<n;i++){g.attributes.normal.setXYZ(i,0,.35,.94);g.attributes.color.setXYZ(i,1,1,1)}
+  const m=new THREE.Mesh(g,cardMat());m.frustumCulled=false;m.userData.card=1;m.visible=false;return m}
+// where a figure looks, seen from a camera; and the turn that faces the camera
+function seen(node,cam,turned){const e=node.matrixWorld.elements,c=cam.matrixWorld.elements,yaw=Math.atan2(c[12]-e[12],c[14]-e[14]),f=turned,sx=Math.sin(yaw),cx=Math.cos(yaw),x=-Math.sin(f),z=-Math.cos(f);
+  return{yaw,a:Math.atan2(x*cx-z*sx,x*sx+z*cx)}}
+// A cutout: the character's own pictures on a flat card that stands where the block figure would, turns to whichever
+// camera looks, and shows the view of the sheet that camera would see. The legs bend along the walk.
+function cutout(w,o,scene){const src=o.cutout,ROWS=16,TOP=6,k=(o.height||1.75)/1.75,H=1.75,HIP=.9,from=src.from||0,got={},near={};
+  const card=new THREE.Group(),body=sheet(3,2,ROWS),close=sheet(1,1,1),shade=new THREE.Mesh(new THREE.CircleGeometry(.3,24),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.34,depthWrite:false}));
+  shade.rotation.x=-Math.PI/2;shade.position.y=.012;shade.scale.set(1.1,.75,1);shade.visible=false;shade.userData.card=1;Object.assign(close.material,{alphaTest:.02,transparent:true,depthWrite:false});card.add(body,close);w.node.add(card,shade);card.scale.setScalar(k);
+  const names=Object.keys(src).filter(n=>n in Cutout.SIDES);let left=names.length;
+  const done=()=>{if(--left)return;if(!Object.keys(got).length){$("msg").textContent="No pictures for "+(o.name||"a cutout")+": showing a block figure";return}
+    body.visible=shade.visible=true;[w.body,w.sit].forEach(b=>b&&b.traverse(n=>{if(n.userData.limbs)n.userData.limbs.root.visible=false}))};
+  names.forEach(n=>art(src[n]).then(p=>{got[n]=p}).catch(()=>{}).then(done));
+  Object.entries(src.close||{}).forEach(([n,c])=>art(c.src).then(p=>{near[n]=p}).catch(()=>{}));
+  w.pose=[0,0,0,0,0,0,0,0,0,0];w.back=0;w.lean=0;w.bent=0;w.go=0;
+  scene.userData.cards.push(cam=>{if(!body.visible)return;const s=seen(w.node,cam,w.node.rotation.y),v=Cutout.pick(got,s.a*180/Math.PI),p=got[v.k];
+    card.rotation.y=s.yaw-w.node.rotation.y;wear(body,p.tx);
+    const side=Math.sin(s.a),front=Math.cos(s.a),P=body.geometry.attributes.position,U=body.geometry.attributes.uv,C=body.geometry.attributes.color,q=w.pose;
+    const wide=H*(1-from)*p.ratio,mid=v.flip?1-p.mid:p.mid,hx=-w.back*side,hz=-w.back*front,hy=HIP+q[0],lateral=Math.abs(Cutout.SIDES[v.k])===90;
+    const put=(i,x,y,z,u,h,c)=>{P.setXYZ(i,x,y,z);U.setXY(i,v.flip?1-u:u,Math.min(Math.max((h/H-from)/(1-from),0),1));C.setXYZ(i,c,c,c)};
+    // above the hips, and a little below them to cover the joint: one piece that leans
+    const bend=Math.asin(Math.min(Math.max(side*Math.sin(w.lean),-1),1)),sb=Math.sin(bend),cb=Math.cos(bend);let i=0;
+    const torso=(x,h)=>[hx+q[1]*front+x*cb+h*sb,hy+(h*cb-x*sb)*Math.cos(w.lean*front),hz+h*Math.sin(w.lean)*front];
+    for(let r=0;r<=ROWS;r++)for(let c=0;c<3;c++){const u=c/2,h=(H-HIP)-(H-HIP+Math.min(.13,HIP-from*H))*r/ROWS,[x,y,z]=torso((u-mid)*wide,h);put(i++,x,y,z+.012,u,HIP+h,1)}
+    // each leg: half of the picture from the front or the back, the whole of it from the side, one behind the other
+    [0,1].forEach(l=>{const sgn=l?-1:1,far=lateral&&(sgn*side>0),n=4+l*3,right=sgn*front>0;   // l 0 is the left leg: from the front it is on the right of the frame
+      for(let r=0;r<=ROWS;r++){const d=Math.min(r/ROWS*HIP,HIP-from*H),[f,up,sw]=Cutout.leg(d,q[n],q[n+1],q[n+2]),a=Math.asin(Math.min(Math.max(side*Math.sin(sw),-1),1))*(Math.cos(sw)<0?-1:1);
+        for(let c=0;c<3;c++){const u=lateral?c/2:right?mid+(1-mid)*c/2:mid*c/2,x=(u-mid)*wide;
+          put(i++,hx+q[1]*front*(1-d/HIP)+f*side+x*Math.cos(a),hy+up+x*Math.sin(a),hz+f*front+(lateral?(far?-.05:.004):0),u,HIP-(d<.42?d+w.bent*.24*(1-d/.42):d),far&&w.go>.02?1-.32*w.go:1)}}});
+    P.needsUpdate=U.needsUpdate=C.needsUpdate=true;
+    // a near camera gets the portrait over the head: the full-length picture is soft that close
+    const c=src.close&&src.close[v.k],t=near[v.k],e=w.node.matrixWorld.elements,m=cam.matrixWorld.elements,away=Math.hypot(m[12]-e[12],m[13]-e[13]-1.6*k,m[14]-e[14]);
+    close.visible=!!(c&&t&&.24*k/(away*2*Math.tan(cam.fov*Math.PI/360))>.13);
+    if(close.visible){wear(close,t.tx);const w2=c.at[2],h2=w2*p.ratio/t.ratio,Q=close.geometry.attributes,cx=v.flip?1-c.at[0]:c.at[0];let j=0;
+      for(const y of[1,0])for(const x of[0,1]){const[a,b,z]=torso((cx+(x-.5)*w2-mid)*wide,(from+(1-from)*(c.at[1]+(y-.5)*h2))*H-HIP);Q.position.setXYZ(j,a,b,z+.02);Q.uv.setXY(j++,v.flip?1-x:x,y)}
+      Q.position.needsUpdate=Q.uv.needsUpdate=true}
+    card.updateMatrixWorld(true)})}
+// A portrait on a block figure's head: one picture, turned to the camera. From behind, the block head shows.
+function stick(L,src,size){if(L.pic){L.pic.src=src}else{const m=sheet(1,1,1);L.up.add(m);L.pic={m,src}}
+  const me=L.pic;art(src).then(async p=>{if(me.src!==src)return;
+    if(p.solid)p=await oval(p);
+    me.p=p;wear(me.m,p.tx);const h=(size||1.3)*.235,w=h*Math.min(p.ratio,1.25),Q=me.m.geometry.attributes;let j=0;
+    for(const y of[1,0])for(const x of[0,1]){Q.position.setXYZ(j,(x-.5)*w,y*h,0);Q.uv.setXY(j++,x,y)}Q.position.needsUpdate=Q.uv.needsUpdate=true;me.m.position.y=.585}).catch(()=>{$("msg").textContent="That portrait did not open: showing the block head"})}
+// a plain photo has a background: keep an oval from its middle
+function oval(p){if(!p.cut){const c=document.createElement("canvas"),h=Math.min(p.im.height,640),k=h/p.im.height,w=Math.min(p.im.width*k,h*.8);c.width=w;c.height=h;const q=c.getContext("2d");q.beginPath();q.ellipse(w/2,h/2,w/2,h/2,0,0,7);q.clip();
+    q.drawImage(p.im,(w-p.im.width*k)/2,0,p.im.width*k,h);const tx=new THREE.CanvasTexture(c);p.cut={tx,ratio:w/h}}return p.cut}
+function facePics(ws,cam){ws.forEach(w=>[w.body,w.sit].forEach(b=>b&&b.visible&&b.traverse(g=>{const L=g.userData.limbs;if(!L||!L.pic||!L.pic.p)return;
+  const h=L.head.matrixWorld.elements,s=seen(L.head,cam,Math.atan2(h[8],h[10])),away=Math.abs(s.a)>Math.PI*.62,u=L.up.matrixWorld.elements;   // [8],[10]: the way the head's back points
+  L.head.visible=away;L.pic.m.visible=!away;L.pic.m.rotation.set(0,s.yaw-Math.atan2(u[8],u[10]),0);L.pic.m.updateMatrixWorld(true)})))}
 function mannequin(o){const k=(o.height||1.75)/1.75,b={slim:.85,heavy:1.28}[o.build]||1,sit=o.pose==="sit",c=o.color||[.6,.6,.62,1],al=c[3]==null?1:c[3];
   const sk=o.skin?[...o.skin,al]:c,dk=[c[0]*.5,c[1]*.5,c[2]*.5,al],hc=o.hair_color?[...o.hair_color,al]:[c[0]*.3,c[1]*.3,c[2]*.3,al];
   const g=new THREE.Group(),root=new THREE.Group(),up=new THREE.Group();root.scale.setScalar(k);g.add(root);up.position.y=.9;root.add(up);   // up: everything above the hips, so a figure can lean
@@ -297,7 +374,7 @@ function mannequin(o){const k=(o.height||1.75)/1.75,b={slim:.85,heavy:1.28}[o.bu
   if(o.coat&&!sit)P(cyl(.16*b,.25*b,.5,6,true),c,0,.68,0).scale.z=.7;
   if(sit){root.position.y=-.43*k;legs.forEach(l=>{l.a.rotation.x=Math.PI/2;l.j.rotation.x=-Math.PI/2});arms.forEach(l=>{l.a.rotation.x=.45;l.j.rotation.x=.7})}
   if(o.name&&o.label!==false)g.add(tag(o.label||o.name,(sit?1.5:1.98)*k));
-  g.userData.limbs={legs,arms,up,hip,head,root,tail,face,extra,k};return g}
+  g.userData.limbs={legs,arms,up,hip,head,root,tail,face,extra,k};const pic=stuck[o.name]||o.portrait;if(pic&&!o.cutout)stick(g.userData.limbs,pic,o.portrait_size);return g}
 function standIn(o,holder,w){ // the rigged model replaces the block figure once it has loaded
   new THREE.GLTFLoader().load("standin.glb",g=>{const m=g.scene,b=new THREE.Box3().setFromObject(m),s=(o.height||1.75)/(b.max.y-b.min.y);
     const c=o.color||[.9,.9,.9];m.traverse(n=>{if(!n.isMesh)return;if(!n.geometry.attributes.normal)n.geometry.computeVertexNormals();
@@ -310,7 +387,7 @@ function standIn(o,holder,w){ // the rigged model replaces the block figure once
 // fewer draws: parts that never move on their own become one mesh, colors kept on the vertices
 function fuse(){const skip=new Set([...timed.map(x=>x.node),...keyed.map(x=>x.m),...open3d]),fused=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}),groups=[],still=[];
   walkers.forEach(w=>[w.body,w.sit].forEach(b=>b&&b.traverse(g=>{const F=g.userData.limbs&&g.userData.limbs.face;if(F)Object.values(F).forEach(m=>skip.add(m));if(g.isGroup)groups.push(g)})));
-  const ok=m=>m.isMesh&&!skip.has(m)&&m.material.type==="MeshLambertMaterial"&&!m.material.transparent&&m.material.emissive.getHex()===0&&!m.isSkinnedMesh;
+  const ok=m=>m.isMesh&&!m.userData.card&&!skip.has(m)&&m.material.type==="MeshLambertMaterial"&&!m.material.transparent&&m.material.emissive.getHex()===0&&!m.isSkinnedMesh;
   const join=(ms,world)=>{const P=[],N=[],C=[];ms.forEach(m=>{const M=world?m.matrixWorld:(m.updateMatrix(),m.matrix),g=m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone();g.applyMatrix4(M);const c=m.material.color,n=g.attributes.position.count;
       P.push(g.attributes.position.array);N.push(g.attributes.normal.array);for(let j=0;j<n;j++)C.push(c.r,c.g,c.b);g.dispose()});
     const cat=a=>{const o=new Float32Array(a.reduce((x,y)=>x+y.length,0));let k=0;a.forEach(q=>{o.set(q,k);k+=q.length});return o},g=new THREE.BufferGeometry();
@@ -346,8 +423,8 @@ async function playCut(name,at){const d=film.cuts[name];cutName=name;const s0=aw
   helpers.forEach(h=>rig.add(h));worlds.set(d.shots[0],keep());film.cur=d.shots[0];$("title").textContent=film.title;free.position.copy(V([17,-21,17]));orbit.target.copy(V([0,-4.5,1.5]));orbit.update();
   document.querySelectorAll("#cuts button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.k===name));t=at||0;setView(at==null&&!build.seen?"free":view);build.seen=1;
   d.shots.forEach((id,j)=>setTimeout(()=>getShot(id),300+j*150))}
-function build(s,base){if(s.cuts&&s.shots){const b=$("cuts");b.textContent="";Object.keys(s.cuts).forEach(k=>{const e=document.createElement("button");e.type="button";e.dataset.k=k;e.textContent=s.cuts[k].title;e.onclick=()=>playCut(k,0);b.append(e)});return openFilm(s,base)}film=null;loadMusic();$("cuts").textContent="";frameShape((s.render||{}).aspect);set(s)}
-function set(s){const inner=film&&!s.cut0&&s.cameras.length===1&&cams.length>1;spec=s;scene=new THREE.Scene();lamps=[];open3d=[];timed=[];keyed=[];walkers=[];tags=[];if(!inner){cams=[];helpers=[];sel=0}fps=(s.render&&s.render.fps)||12;$("out").textContent="";
+function build(s,base){artBase=base||"";stuck={};if(s.cuts&&s.shots){const b=$("cuts");b.textContent="";Object.keys(s.cuts).forEach(k=>{const e=document.createElement("button");e.type="button";e.dataset.k=k;e.textContent=s.cuts[k].title;e.onclick=()=>playCut(k,0);b.append(e)});return openFilm(s,base)}film=null;loadMusic();$("cuts").textContent="";frameShape((s.render||{}).aspect);set(s)}
+function set(s){const inner=film&&!s.cut0&&s.cameras.length===1&&cams.length>1;spec=s;scene=new THREE.Scene();{const cards=scene.userData.cards=[],ws=[];scene.userData.ws=ws;scene.onBeforeRender=(r,x,cam)=>{cards.forEach(f=>f(cam));facePics(ws,cam)}}lamps=[];open3d=[];timed=[];keyed=[];walkers=[];tags=[];if(!inner){cams=[];helpers=[];sel=0}fps=(s.render&&s.render.fps)||12;$("out").textContent="";
   const bg=(s.render&&s.render.background)||[.015,.014,.018];scene.background=new THREE.Color(bg[0],bg[1],bg[2]).multiplyScalar(s.lights?1:2.2);
   work=new THREE.HemisphereLight(0xffffff,0x33333a,.75);scene.add(work);const d=new THREE.DirectionalLight(0xffffff,.55);d.position.set(6,14,9);work.add(d);
   const L=s.lights;work.visible=!L;$("work").setAttribute("aria-pressed",!L);$("work").disabled=!L;
@@ -368,6 +445,7 @@ function set(s){const inner=film&&!s.cut0&&s.cameras.length===1&&cams.length>1;s
     else if(o.kind==="figure"){node=new THREE.Group();const body=new THREE.Group();body.add(mannequin(o));node.add(body);node.position.copy(V(o.pos));node.rotation.y=rad(o.facing||0);
       const w={o,node,body};w.limbs=body.children[0].userData.limbs;w.limbs.extra.forEach(x=>x.ms.forEach(m=>timed.push({node:m,show:x.show})));walkers.push(w);
       if((o.path||[]).some(k=>k.pose==="sit")){w.sit=mannequin({...o,pose:"sit"});w.sitHead=w.sit.userData.limbs.head;w.sit.visible=false;node.add(w.sit)}
+      scene.userData.ws.push(w);if(o.cutout)cutout(w,o,scene);
       if(o.glb&&(o.pose||"stand")==="stand"){$("msg").textContent="Loading the stand-in…";standIn(o,body,w)}}
     if(!node)return;scene.add(node);if(o.cutaway)open3d.push(node);if(o.show)timed.push({node,show:o.show,fade:o.fade})});
   if(film)fuse();
@@ -445,7 +523,9 @@ function act(T){ // who is visible and where everyone stands at scene time T
       const f=moving&&a.facing==null?Math.atan2(-(B.x-A.x),-(B.z-A.z)):rad(a.facing!=null?(b.facing==null?a.facing:val("facing")):(w.o.facing||0));w.node.rotation.y=f;if(w.sit){const down=a.pose==="sit";w.sit.visible=down;w.body.visible=!down}}
     else moving=!!w.mixer;
     if(w.limbs&&w.limbs.head)w.limbs.head.rotation.set(rad(val("nod")),rad(head),-rad(val("tilt")),"YXZ");if(w.sitHead)w.sitHead.rotation.y=rad(head);
-    if(w.limbs&&w.o.pose!=="sit"){const c=val("crouch"),th=c*Math.PI/2,K=w.limbs.k,a2=val("arm2"),F=w.limbs.face;   // crouch: 0 stands, 1 sits, the feet stay put
+    if(w.pose){const down=w.sit?w.sit.visible:w.o.pose==="sit",c=down?1:val("crouch"),K=(w.o.height||1.75)/1.75,G=p&&p.length&&!c?Gait.at(w.gait||(w.gait=Gait.plan(p,K)),p,T):{pose:Gait.REST,amount:0},q=w.pose=G.pose.slice(),th=c*90;
+      w.go=G.amount;w.bent=c;w.lean=rad(lean+q[3]);w.back=0;if(c){q[0]=down?-.43:-.42*(1-Math.cos(rad(th)));w.back=down?0:.42*Math.sin(rad(th));[4,7].forEach(n=>{q[n]=q[n+1]=th;q[n+2]=0})}}
+    else if(w.limbs&&w.o.pose!=="sit"){const c=val("crouch"),th=c*Math.PI/2,K=w.limbs.k,a2=val("arm2"),F=w.limbs.face;   // crouch: 0 stands, 1 sits, the feet stay put
       const G=p&&p.length&&!c?Gait.at(w.gait||(w.gait=Gait.plan(p,K)),p,T):{pose:Gait.REST,phase:0,amount:0},q=G.pose.slice(),v=Math.sin(G.phase*Math.PI*2),go=G.amount,hold=1-Math.min(Math.max(Math.abs(arm),Math.abs(a2))/20,1);
       [1,2,3].forEach(n=>q[n]*=hold);   // a reaching hand stays on what it reaches for: no sway, twist or lean from the walk
       w.limbs.legs.forEach((l,i)=>{const n=4+i*3;l.a.rotation.set(rad(q[n]),0,q[1]/.84);l.j.rotation.x=-rad(q[n+1]);l.f.rotation.x=-rad(q[n+2]+q[n]-q[n+1])});   // the legs lean back against the sway, so the feet stay
@@ -541,11 +621,19 @@ addEventListener("keydown",e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;const k=
   if(e.code==="Space"){e.preventDefault();$("play").click()}else if(k==="0")setView("cut");else if(k==="f")setView("free");else if(k==="l"&&!$("work").disabled)$("work").click();else if(k==="g")$("grid").click();else if(k==="n")$("names").click();
   else if(k===",")step(-1);else if(k===".")step(1);else if(k==="[")lens(-1);else if(k==="]")lens(1);
   else if(/^[1-9]$/.test(k)&&cams[+k-1])setView(String(+k-1))});
+// a picture dropped on the stage goes on the head nearest to it, in every shot that has the figure
+async function dropFace(f,e){const r=stage.getBoundingClientRect(),cam=view==="free"?free:one()||cams[segs[Math.max(0,segs.findIndex(s=>sceneTime()<s.start+s.len))].i];let best=null;
+  walkers.forEach(w=>{if(w.o.cutout||!w.limbs||!w.node.visible)return;const L=(w.sit&&w.sit.visible?w.sit.userData.limbs:w.limbs),p=L.head.getWorldPosition(new THREE.Vector3()).project(cam);if(p.z>1)return;
+    const d=Math.hypot((p.x+1)/2*r.width-(e.clientX-r.left),(1-p.y)/2*r.height-(e.clientY-r.top));if(!best||d<best.d)best={d,w}});
+  if(!best||best.d>r.width*.2){$("msg").textContent="Drop the portrait on a block figure's head";return}
+  const src=await new Promise((ok,no)=>{const x=new FileReader();x.onload=()=>ok(x.result);x.onerror=no;x.readAsDataURL(f)}),name=best.w.o.name;stuck[name]=src;
+  const all=new Set([walkers,...[...worlds.values()].map(x=>x.walkers)]);all.forEach(ws=>ws.forEach(w=>{if(w===best.w||name&&w.o.name===name&&!w.o.cutout)[w.body,w.sit].forEach(b=>b&&b.traverse(g=>{if(g.userData.limbs)stick(g.userData.limbs,src,w.o.portrait_size)}))}));
+  $("msg").textContent="On "+(name||"the figure")+" until you reload. To keep it, name the picture as the figure's portrait in the scene file."}
 async function openFile(f){if(!f)return;try{build(JSON.parse(await f.text()))}catch(err){$("msg").textContent="That file is not a scene: "+err.message}}
 $("file").onchange=e=>openFile(e.target.files[0]);
 stage.addEventListener("dragover",e=>{e.preventDefault();stage.classList.add("drop")});
 stage.addEventListener("dragleave",()=>stage.classList.remove("drop"));
-stage.addEventListener("drop",e=>{e.preventDefault();stage.classList.remove("drop");openFile(e.dataTransfer.files[0])});
+stage.addEventListener("drop",e=>{e.preventDefault();stage.classList.remove("drop");const f=e.dataTransfer.files[0];if(f&&f.type.startsWith("image/"))dropFace(f,e);else openFile(f)});
 const pick=new URLSearchParams(location.search).get("scene");
 const load=u=>fetch(u).then(r=>{if(!r.ok)throw 0;return r.json()});
 (pick?load(pick):load("film.json").catch(()=>load("scene.json")).catch(()=>load("../examples/hall/scene_v4.json"))).then(s=>build(s,pick?pick.replace(/[^\/]*$/,""):"")).then(()=>{const q=new URLSearchParams(location.search),v=q.get("view");

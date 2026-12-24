@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Characters can stand in the previz as themselves: `cutout` draws a figure with 2D pictures cut from its character sheet, turned to the camera and showing the matching side, and it walks, runs and sits like the block figure. `portrait`, or a picture dropped on the stage, puts just a face on a block figure's head. `tools/cutout.swift` cuts a sheet on a Mac (#PR).
+
 ## 2026-12-22
 
 - Block figures walk with their feet on the floor, and run. The heel lands, the knee gives, the foot stays where it landed, and stride and pace follow the speed on the path. Above 2.1 m/s a figure runs, or `gait` on a key decides. The viewer and the Blender renderer move the same way, and Dark Times plays with the new walk (#35).

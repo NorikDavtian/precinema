@@ -4,8 +4,8 @@ A scene is one JSON file. Units are meters, z is up, angles are degrees, times a
 on the cut's clock. Colors are `[r, g, b, a]` from 0 to 1.
 
 The live viewer and `blender/previz.py` both play everything on this page, with three
-exceptions, marked below: name tags are viewer-only, the title is viewer-only, and the two tools
-find a rigged stand-in in different places.
+exceptions, marked below: name tags are viewer-only, the title is viewer-only, the two tools
+find a rigged stand-in in different places, and cutouts and portraits are viewer-only (Blender draws the block figure).
 
 ## Top level
 
@@ -57,12 +57,55 @@ Both the viewer and Blender draw it.
 | `skin`, `hair_color` | `[r, g, b]` |
 | `label` | Name tag text in the viewer's free orbit; `false` hides it. Defaults to `name` |
 | `path` | `[{t, pos, facing, pose, gait, lean, arm, head}]`: walk or run between keys |
+| `cutout` | The character's own pictures in place of the block figure: see Cutouts |
+| `portrait`, `portrait_size` | One picture on the block figure's head: see Portraits |
 | `glb` | A rigged model to use in place of a standing figure. The viewer loads `viewer/standin.glb`; Blender loads the file at this path and holds its first pose |
 
 On a path, a figure turns to face where it walks unless the key sets `facing`. `pose: "sit"`
 on a key seats it from that key on. `lean` bends it forward at the hips and `arm` raises the
 right arm, both in degrees, blended between keys. `head` turns the head on the neck, in degrees,
 positive to the figure's left. A change of `facing` between two keys is a smooth turn.
+
+### Cutouts: the character from their sheet
+
+A figure can be drawn with the character's own pictures instead of blocks. It stays in the 3D set: a flat
+card that stands where the figure stands, turns to whichever camera is looking, and shows the view of the
+sheet that camera would see. Viewer only.
+
+```json
+{"kind": "figure", "name": "Boss", "height": 1.76, "pos": [0, 2, 0], "facing": 180,
+ "cutout": {"front": "cast/boss/front.png", "front_left": "cast/boss/front_left.png",
+            "left": "cast/boss/left.png", "back": "cast/boss/back.png",
+            "close": {"front": {"src": "cast/boss/face.png", "at": [0.4955, 0.9289, 0.3298]}}}}
+```
+
+| Key in `cutout` | Meaning |
+| --- | --- |
+| `front`, `front_left`, `left`, `back_left`, `back`, `back_right`, `right`, `front_right` | One transparent picture each, trimmed to the body. `left` is a character looking at the left edge of the picture. Any of them may be missing: the nearest one is used, mirrored for the other side |
+| `close` | By view, a sharper portrait laid over the head when a camera is near: `src`, and `at`, its center x, center y (from the feet) and width, as parts of the body picture |
+| `from` | How far up the body the pictures start, 0 to 1, for a sheet that is cut off at the thigh. Nothing is drawn below, so stand the figure behind something |
+
+A picture's path is relative to the scene file. A cutout walks, runs, sits, crouches and leans by the same keys as the
+block figure. `arm`, `elbow`, `head`, the face keys, `held`, `hat`, `coat` and `scarf` do nothing on one: it wears and holds
+what the sheet shows. Until a picture loads, or when none does, the block figure stands there.
+
+Cut a sheet with `tools/cutout.swift` (macOS 14 or later; it runs on the machine and sends nothing):
+
+```bash
+swift tools/cutout.swift boss-sheet.jpg cast/boss --views front,front_left,left,back,face,face_left
+```
+
+It writes one picture per panel and `cutout.json`, the `cutout` object ready to paste. `--grid` and `--cols` say how the
+sheet is laid out when it is not three panels by two.
+
+### Portraits: a face on a block figure
+
+The quick way: `"portrait": "cast/boss/face.png"` puts one picture on a block figure's head, turned to the camera. The body
+keeps every key a block figure has. From behind, the block head shows. `portrait_size` scales it; 1.3 heads unless given.
+A picture with a transparent background goes on as it is; a plain photo is cut to an oval, so crop it near the head.
+
+Or drop a picture on the stage: it goes on the nearest block head, in every shot that has that figure, until the page is
+reloaded. Name it as `portrait` in the scene file to keep it.
 
 More path keys, all blended between keys and 0 when left out:
 

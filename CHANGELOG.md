@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Characters can speak their captions with emotion. `voices` describes who sounds how, `feel` how a line is said, and a voice server in Docker (`voice-server/`) makes each line once with VoxCPM2. The viewer plays them when it is opened with `&voices=` (#39).
+
 ## 2026-12-24
 
 - Characters can stand in the previz as themselves: `cutout` draws a figure with 2D pictures cut from its character sheet, turned to the camera and showing the matching side, and it walks, runs and sits like the block figure. `portrait`, or a picture dropped on the stage, puts just a face on a block figure's head. `tools/cutout.swift` cuts a sheet on a Mac (#37).

@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 2026-12-26
 
-- A page that hosts the viewer can keep a dropped portrait and hand it back next time. Opened on its own, the viewer still forgets it on reload (#38).
+- A page that hosts the viewer can keep a dropped portrait and hand it back next time. Opened on its own, the viewer still forgets it on reload (#40).
 
 ## 2026-12-24
 

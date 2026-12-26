@@ -208,6 +208,11 @@ drops frames rather than slowing down. Films are viewer-only: the Blender render
 scene file at a time. Leave `path` out of a camera that does not move. A film sets its frame with
 `"aspect": "21:9"` beside `title`; it holds for every shot, and the shots' own `aspect` is not read.
 
+### Voices
+
+`voices` on the film says who sounds how, and `feel` on a caption says how that line is said. A voice
+server on your computer speaks them: [voices.md](voices.md).
+
 ### Music
 
 `music` in `film.json` is one list for every cut. A cue starts on a shot, so it plays in each cut that

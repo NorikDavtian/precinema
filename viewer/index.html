@@ -417,7 +417,7 @@ function showRig(k){if(!rig)return;rig.visible=view==="free";if(!rig.visible)ret
     const far=free.position.distanceTo(b.position),sz=Math.min(Math.max(far/16,.3),1.5)*(on?1.5:.8);b.scale.setScalar(sz);
     b.children.forEach(m=>{if(m.isMesh){m.material.color.setHex(on?0xff7a59:0x8f7ab5);m.material.transparent=false}});u.num.visible=namesOn;u.num.material.opacity=on?1:.75;
     if(u.line){u.line.material.color.setHex(on?0xff7a59:0xc0a6e8);u.line.material.opacity=on?1:.22}const h=helpers[i];h.visible=!!on;if(on){const e=h.camera;e.position.copy(c.position);e.quaternion.copy(c.quaternion);e.fov=c.fov;e.updateProjectionMatrix();e.updateMatrixWorld()}})}
-function openFilm(f,base){frameShape(f.aspect);loadMusic(f.music,base||"");film={...f,base:base||"",json:{},wait:{},cur:null};worlds.clear();return playCut(Object.keys(f.cuts)[0])}
+function openFilm(f,base){frameShape(f.aspect);loadMusic([...(f.music||[]),...spokenLines(f)],base||"");film={...f,base:base||"",json:{},wait:{},cur:null};worlds.clear();return playCut(Object.keys(f.cuts)[0])}
 async function playCut(name,at){const d=film.cuts[name];cutName=name;const s0=await getShot(d.shots[0]);
   if(rig&&scene)scene.remove(rig);set({...s0,cameras:d.shots.map(id=>({...film.shots[id].camera,name:id,tag:id.replace(/^0/,""),title:film.shots[id].title,note:film.shots[id].note})),cut:d.shots.map(id=>({camera:id,seconds:film.shots[id].seconds}))});
   helpers.forEach(h=>rig.add(h));worlds.set(d.shots[0],keep());film.cur=d.shots[0];$("title").textContent=film.title;free.position.copy(V([17,-21,17]));orbit.target.copy(V([0,-4.5,1.5]));orbit.update();
@@ -574,9 +574,15 @@ if(playing){t+=dt*SPEEDS[speed];if(t>=span())t=0}
 function captions(s,at){const c=ccOn&&s&&(s.captions||[]).find(c=>at>=c.at&&at<c.at+c.len);$("cap").hidden=!c;if(c&&$("line").textContent!==c.line){$("who").textContent=c.who;$("line").textContent=c.line}$("cc").hidden=!film}
 // Music: each cue starts on a shot, so it follows the shot into every cut and through retiming. Web Audio, because a cut has to land on the frame.
 let ac=null,cues=[],soundOn=true,live=false;
+// Voices: a film that says who sounds how has its captions spoken by the voice server (docs/voices.md), which makes each line once.
+// A line is a cue like the music's, so it keeps to its shot. Only a server named in the address is asked, so a film can't reach out by itself.
+const voiceServer=(()=>{const v=new URLSearchParams(location.search).get("voices");if(v===null)return null;try{const u=new URL(v||"http://127.0.0.1:8795");return/^(localhost|127\.0\.0\.1)$/.test(u.hostname)?u.origin:null}catch{return null}})();
+function spokenLines(f){if(!voiceServer||!f.voices)return[];const by=Object.fromEntries(Object.entries(f.voices).map(([k,v])=>[k.trim().toLowerCase(),v]));
+  return Object.entries(f.shots).flatMap(([shot,s])=>(s.captions||[]).flatMap(c=>{const voice=by[(c.who||"").trim().toLowerCase()];
+    return voice?[{shot,at:c.at,line:true,src:voiceServer+"/line?"+new URLSearchParams({text:c.line,who:c.who,voice,feel:c.feel||""})}]:[]}))}
 function loadMusic(list,base){cues.forEach(hush);cues=[];$("snd").hidden=!(list&&list.length);if($("snd").hidden)return;
   ac=ac||new (window.AudioContext||window.webkitAudioContext)();
-  cues=list.map(q=>{const c={...q,buf:null,node:null};fetch(base+q.src).then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()}).then(b=>ac.decodeAudioData(b)).then(b=>c.buf=b).catch(e=>console.warn("Music did not load: "+q.src,e));return c});soundLabel()}
+  cues=list.map(q=>{const c={...q,buf:null,node:null};fetch(q.line?q.src:base+q.src).then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()}).then(b=>ac.decodeAudioData(b)).then(b=>c.buf=b).catch(e=>console.warn((q.line?"A line was not spoken: ":"Music did not load: ")+q.src,e));return c});soundLabel()}
 function hush(c){if(!c.node)return;const{src,gain}=c.node,n=ac.currentTime;c.node=null;gain.gain.setValueAtTime(1,n);gain.gain.linearRampToValueAtTime(0,n+.03);src.stop(n+.04)}   // 30 ms, so a hard stop does not click
 const shotStart=id=>{const s=segs.find(s=>cams[s.i].userData.name===id);return s?s.start:null};
 function music(T,run){cues.forEach(c=>{const a=shotStart(c.shot),from=a==null?null:a+(c.at||0);let to=from+(c.buf?c.buf.duration:0);
@@ -585,7 +591,7 @@ function music(T,run){cues.forEach(c=>{const a=shotStart(c.shot),from=a==null?nu
     if(c.node&&Math.abs(T-from-(ac.currentTime-c.node.zero))<.15)return;   // in step; after a seek or a stall, start again at the right place
     hush(c);const src=ac.createBufferSource(),gain=ac.createGain(),n=ac.currentTime;src.buffer=c.buf;src.connect(gain).connect(ac.destination);
     gain.gain.setValueAtTime(0,n);gain.gain.linearRampToValueAtTime(1,n+.02);src.start(n,T-from);c.node={src,gain,zero:n-(T-from)}})}
-function soundLabel(){const b=$("snd");b.innerHTML=live?"♪":"♪<span> Turn on sound</span>";b.classList.toggle("ask",!live);b.setAttribute("aria-pressed",live&&soundOn);b.setAttribute("aria-label",!live?"Turn on sound":soundOn?"Mute":"Sound on");b.title=speed?"Music plays at normal speed only":"Sound (M)"}
+function soundLabel(){const b=$("snd");b.innerHTML=live?"♪":"♪<span> Turn on sound</span>";b.classList.toggle("ask",!live);b.setAttribute("aria-pressed",live&&soundOn);b.setAttribute("aria-label",!live?"Turn on sound":soundOn?"Mute":"Sound on");b.title=speed?"Sound plays at normal speed only":"Sound (M)"}
 // browsers keep a page silent until the first click or key, so that one only wakes the sound
 function wake(e){if(live||!ac||(e.type==="keydown"&&(e.key==="Escape"||e.metaKey||e.ctrlKey||e.altKey)))return;const own=e.target.closest&&e.target.closest("#snd")||/^m$/i.test(e.key||"");live=true;ac.resume();soundLabel();if(own)e.stopPropagation()}
 addEventListener("click",wake,true);addEventListener("keydown",wake,true);

@@ -63,6 +63,7 @@ plays at once.
 - **Play a whole film.** A film file joins many scenes into one or more cuts, with captions, so two
   endings can be compared, and music tied to its shots.
 - **Cast it with 2D cutouts.** Cut a character sheet with one command and the character stands in the set as themselves, seen from the right side, walking and running. Or drop a portrait on a block figure's head. See [Cutouts](docs/scene-format.md#cutouts-the-character-from-their-sheet).
+- **Hear it.** Give characters a voice in words and a feeling per line, and a server in Docker on your computer speaks their captions. See [Voices](docs/voices.md).
 - **Try a lens.** Step from 14 to 135 mm and see the frame change.
 - **Retime the cut.** Pick a shot in the bar, make it shorter or longer, copy the cut list.
 - **Find a new angle.** Fly to it in free orbit and copy the view as a camera.

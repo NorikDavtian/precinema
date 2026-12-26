@@ -105,7 +105,8 @@ keeps every key a block figure has. From behind, the block head shows. `portrait
 A picture with a transparent background goes on as it is; a plain photo is cut to an oval, so crop it near the head.
 
 Or drop a picture on the stage: it goes on the nearest block head, in every shot that has that figure, until the page is
-reloaded. Name it as `portrait` in the scene file to keep it.
+reloaded. Name it as `portrait` in the scene file to keep it. A page that hosts the viewer can keep it instead:
+it hands the viewer saved portraits by figure name (`keptFaces`) and is given each dropped one (`keepFace`).
 
 More path keys, all blended between keys and 0 when left out:
 

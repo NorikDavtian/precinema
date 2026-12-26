@@ -282,6 +282,8 @@ const Cutout=(()=>{
   return{SIDES,pick,leg}})();
 // cutout:end
 // pictures for cutouts and portraits: loaded once, shared by every shot
+// a page that hosts the viewer can hand it saved portraits (figure name → picture) and keep a dropped one
+let keptFaces={},keepFace=null;
 let artBase="",stuck={};const arts=new Map();
 const artUrl=src=>/^(data:|blob:|https?:|\/)/.test(src)?src:artBase+src;
 function art(src){const u=artUrl(src);if(!arts.has(u))arts.set(u,new Promise((ok,no)=>{const im=new Image();im.onload=()=>{
@@ -423,7 +425,7 @@ async function playCut(name,at){const d=film.cuts[name];cutName=name;const s0=aw
   helpers.forEach(h=>rig.add(h));worlds.set(d.shots[0],keep());film.cur=d.shots[0];$("title").textContent=film.title;free.position.copy(V([17,-21,17]));orbit.target.copy(V([0,-4.5,1.5]));orbit.update();
   document.querySelectorAll("#cuts button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.k===name));t=at||0;setView(at==null&&!build.seen?"free":view);build.seen=1;
   d.shots.forEach((id,j)=>setTimeout(()=>getShot(id),300+j*150))}
-function build(s,base){artBase=base||"";stuck={};if(s.cuts&&s.shots){const b=$("cuts");b.textContent="";Object.keys(s.cuts).forEach(k=>{const e=document.createElement("button");e.type="button";e.dataset.k=k;e.textContent=s.cuts[k].title;e.onclick=()=>playCut(k,0);b.append(e)});return openFilm(s,base)}film=null;loadMusic();$("cuts").textContent="";frameShape((s.render||{}).aspect);set(s)}
+function build(s,base){artBase=base||"";stuck=s.cuts&&s.shots?{...keptFaces}:{};if(s.cuts&&s.shots){const b=$("cuts");b.textContent="";Object.keys(s.cuts).forEach(k=>{const e=document.createElement("button");e.type="button";e.dataset.k=k;e.textContent=s.cuts[k].title;e.onclick=()=>playCut(k,0);b.append(e)});return openFilm(s,base)}film=null;loadMusic();$("cuts").textContent="";frameShape((s.render||{}).aspect);set(s)}
 function set(s){const inner=film&&!s.cut0&&s.cameras.length===1&&cams.length>1;spec=s;scene=new THREE.Scene();{const cards=scene.userData.cards=[],ws=[];scene.userData.ws=ws;scene.onBeforeRender=(r,x,cam)=>{cards.forEach(f=>f(cam));facePics(ws,cam)}}lamps=[];open3d=[];timed=[];keyed=[];walkers=[];tags=[];if(!inner){cams=[];helpers=[];sel=0}fps=(s.render&&s.render.fps)||12;$("out").textContent="";
   const bg=(s.render&&s.render.background)||[.015,.014,.018];scene.background=new THREE.Color(bg[0],bg[1],bg[2]).multiplyScalar(s.lights?1:2.2);
   work=new THREE.HemisphereLight(0xffffff,0x33333a,.75);scene.add(work);const d=new THREE.DirectionalLight(0xffffff,.55);d.position.set(6,14,9);work.add(d);
@@ -626,9 +628,15 @@ async function dropFace(f,e){const r=stage.getBoundingClientRect(),cam=view==="f
   walkers.forEach(w=>{if(w.o.cutout||!w.limbs||!w.node.visible)return;const L=(w.sit&&w.sit.visible?w.sit.userData.limbs:w.limbs),p=L.head.getWorldPosition(new THREE.Vector3()).project(cam);if(p.z>1)return;
     const d=Math.hypot((p.x+1)/2*r.width-(e.clientX-r.left),(1-p.y)/2*r.height-(e.clientY-r.top));if(!best||d<best.d)best={d,w}});
   if(!best||best.d>r.width*.2){$("msg").textContent="Drop the portrait on a block figure's head";return}
-  const src=await new Promise((ok,no)=>{const x=new FileReader();x.onload=()=>ok(x.result);x.onerror=no;x.readAsDataURL(f)}),name=best.w.o.name;stuck[name]=src;
+  const src=await new Promise((ok,no)=>{const x=new FileReader();x.onload=()=>ok(x.result);x.onerror=no;x.readAsDataURL(f)}),name=best.w.o.name;
+  try{await art(src)}catch(err){$("msg").textContent="That picture did not open";return}stuck[name]=src;
   const all=new Set([walkers,...[...worlds.values()].map(x=>x.walkers)]);all.forEach(ws=>ws.forEach(w=>{if(w===best.w||name&&w.o.name===name&&!w.o.cutout)[w.body,w.sit].forEach(b=>b&&b.traverse(g=>{if(g.userData.limbs)stick(g.userData.limbs,src,w.o.portrait_size)}))}));
-  $("msg").textContent="On "+(name||"the figure")+" until you reload. To keep it, name the picture as the figure's portrait in the scene file."}
+  const on_="On "+(name||"the figure");
+  if(!keepFace){$("msg").textContent=on_+" until you reload. To keep it, name the picture as the figure's portrait in the scene file.";return}
+  if(!name){$("msg").textContent=on_+" until you reload. It has no name in the scene, so the portrait can't be saved.";return}
+  $("msg").textContent=on_+". Saving…";let why="";try{await keepFace(name,f);keptFaces[name]=src}catch(err){why=err&&err.message||"try again"}
+  if(stuck[name]!==src)return; // another portrait landed on this figure meanwhile
+  const said=on_+(why?" until you reload. Not saved: "+why:", saved with the film");$("msg").textContent=said;if(!why)setTimeout(()=>{if($("msg").textContent===said)$("msg").textContent=""},4000)}
 async function openFile(f){if(!f)return;try{build(JSON.parse(await f.text()))}catch(err){$("msg").textContent="That file is not a scene: "+err.message}}
 $("file").onchange=e=>openFile(e.target.files[0]);
 stage.addEventListener("dragover",e=>{e.preventDefault();stage.classList.add("drop")});

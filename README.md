@@ -19,16 +19,15 @@ No video is rendered to look at it. Nothing is paid for. Change a number and rel
 
 ### With an agent: one line
 
-Add Precinema and the film crew to Claude Code as a plugin:
+Add Precinema to Claude Code as a plugin:
 
 ```text
-/plugin install film-crew --marketplace NorikDavtian/precinema
+/plugin install precinema --marketplace NorikDavtian/precinema
 ```
 
 Then ask it to open the previz. The `precinema` skill, the concept illustrator's and storyboard artist's
-tool, clones this repo if it isn't there, serves the viewer and gives you the link. The plugin also brings
-the crew: 28 roles, and `film-crew` to run them. Already in this repo? Open it in Claude Code, and the
-skills are there.
+tool, clones this repo if it isn't there, serves the viewer and gives you the link. Already in this repo?
+Open it in Claude Code, and the skill is there. For a whole film crew to go with it, see [The crew](#the-crew).
 
 ### By hand
 
@@ -116,9 +115,18 @@ Drop a scene file on the picture to open it, or pass `?scene=path/to/scene.json`
 
 ## The crew
 
-Install it as shown in [Install](#install). `film-crew` runs the meetings and calls
-the roles in order; each role, such as `crew-director` or `crew-previz-artist`, owns one document and
-one kind of decision. They are instructions only: no role renders or spends by itself.
+The 28 crew roles have their own repo now: [AI Film Production Team](https://github.com/NorikDavtian/ai-film-production-team).
+
+```text
+/plugin install ai-film-production-team --marketplace NorikDavtian/ai-film-production-team
+```
+
+Its Concept and Previz Artist can stage scenes here. The older `film-crew` plugin in this repo still
+works but gets no updates. If you have it, install the new one and remove it, because the skills overlap:
+
+```text
+/plugin uninstall film-crew@precinema
+```
 
 ## Stills and clips, when you need files
 
@@ -147,8 +155,8 @@ and a half minutes to build and then about 1.5 seconds a frame.
 | `viewer/index.html` | The live 3D viewer |
 | `blender/previz.py` | The headless Blender renderer |
 | `blender/gait.py` | How a figure walks and runs, the same as in the viewer. Ported from [Gait Motion](https://github.com/na-bey/gait-motion), MIT |
-| `plugin/skills/` | The film crew as skills: 28 roles, `film-crew`, which runs them, and `precinema`. `.claude/skills` links here |
-| `.claude-plugin/marketplace.json`, `plugin/.claude-plugin/plugin.json` | The plugin that installs them |
+| `plugin/skills/` | `precinema`, the skill for this tool, and the older film crew, which has [moved](#the-crew). `.claude/skills` links here |
+| `.claude-plugin/marketplace.json`, `plugin/.claude-plugin/plugin.json` | The plugins that install them |
 | `films/no-dark/` | A whole film: generators, 62 scene files, the player with four endings, the music and its credits |
 | `docs/code-to-video.md` | The post: code to video, and the architecture of the previz |
 | `docs/scene-format.md` | The scene format, and what each tool supports |

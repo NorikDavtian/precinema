@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-27
+
+- The film crew has its own repo, AI Film Production Team. The previz installs alone with `/plugin install precinema --marketplace NorikDavtian/precinema`; the older `film-crew` plugin still works but gets no updates (#42).
+
 ## 2026-12-26
 
 - A page that hosts the viewer can keep a dropped portrait and hand it back next time. Opened on its own, the viewer still forgets it on reload (#40).

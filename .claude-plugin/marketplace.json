@@ -1,11 +1,21 @@
 {
   "name": "precinema",
-  "owner": { "name": "Norik Davtian", "url": "https://cnemai.com" },
+  "description": "3D previz for film scenes, for you and your agent.",
+  "owner": {
+    "name": "Norik Davtian",
+    "url": "https://cnemai.com"
+  },
   "plugins": [
+    {
+      "name": "precinema",
+      "source": "./plugin/skills/precinema",
+      "version": "1.0.0",
+      "description": "Block a film scene as data and watch it live in 3D. Clones and serves the viewer for you."
+    },
     {
       "name": "film-crew",
       "source": "./plugin",
-      "description": "28 film crew roles and the Precinema previz skill for your agent."
+      "description": "Moved: the 28 crew roles now live in NorikDavtian/ai-film-production-team. This older copy still works but gets no updates."
     }
   ]
 }

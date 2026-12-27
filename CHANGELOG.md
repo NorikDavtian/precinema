@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2026-12-27
 
 - The film crew has its own repo, AI Film Production Team. The previz installs alone with `/plugin install precinema --marketplace NorikDavtian/precinema`; the older `film-crew` plugin still works but gets no updates (#42).
 

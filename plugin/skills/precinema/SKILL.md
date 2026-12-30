@@ -26,7 +26,7 @@ The plugin carries the skills, not the viewer. Before you stage anything, make s
    `~/precinema/viewer/index.html`. If neither exists, clone it (it is public):
 
    ```bash
-   git clone https://github.com/NorikDavtian/precinema.git ~/precinema
+   git clone https://github.com/cnemai/precinema.git ~/precinema
    ```
 
    Ask first if the person may not want a folder in their home directory.

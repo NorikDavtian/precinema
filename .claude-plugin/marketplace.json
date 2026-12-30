@@ -15,7 +15,7 @@
     {
       "name": "film-crew",
       "source": "./plugin",
-      "description": "Moved: the 28 crew roles now live in NorikDavtian/ai-film-production-team. This older copy still works but gets no updates."
+      "description": "Moved: the 28 crew roles now live in cnemai/ai-film-production-team. This older copy still works but gets no updates."
     }
   ]
 }

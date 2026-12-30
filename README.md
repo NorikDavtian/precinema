@@ -22,7 +22,7 @@ No video is rendered to look at it. Nothing is paid for. Change a number and rel
 Add Precinema to Claude Code as a plugin:
 
 ```text
-/plugin install precinema --marketplace NorikDavtian/precinema
+/plugin install precinema --marketplace cnemai/precinema
 ```
 
 Then ask it to open the previz. The `precinema` skill, the concept illustrator's and storyboard artist's
@@ -34,7 +34,7 @@ Open it in Claude Code, and the skill is there. For a whole film crew to go with
 Nothing to build: the viewer is one HTML file. Clone the repo and serve it:
 
 ```bash
-git clone https://github.com/NorikDavtian/precinema.git && cd precinema
+git clone https://github.com/cnemai/precinema.git && cd precinema
 python3 -m http.server 8792 --bind 127.0.0.1
 ```
 
@@ -115,10 +115,10 @@ Drop a scene file on the picture to open it, or pass `?scene=path/to/scene.json`
 
 ## The crew
 
-The 28 crew roles have their own repo now: [AI Film Production Team](https://github.com/NorikDavtian/ai-film-production-team).
+The 28 crew roles have their own repo now: [AI Film Production Team](https://github.com/cnemai/ai-film-production-team).
 
 ```text
-/plugin install ai-film-production-team --marketplace NorikDavtian/ai-film-production-team
+/plugin install ai-film-production-team --marketplace cnemai/ai-film-production-team
 ```
 
 Its Concept and Previz Artist can stage scenes here. The older `film-crew` plugin in this repo still

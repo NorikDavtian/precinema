@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-29
+
+- Precinema moved to the `cnemai` organization. The install line is now `/plugin install precinema --marketplace cnemai/precinema`, and the clone address is `https://github.com/cnemai/precinema.git`. The old address still redirects.
+
 ## 2026-12-27
 
 - The film crew has its own repo, AI Film Production Team. The previz installs alone with `/plugin install precinema --marketplace NorikDavtian/precinema`; the older `film-crew` plugin still works but gets no updates (#42).

@@ -1,13 +1,13 @@
 {
   "name": "film-crew",
   "version": "1.2.0",
-  "description": "Moved to NorikDavtian/ai-film-production-team. This older copy of the 28 crew roles still works but gets no updates.",
+  "description": "Moved to cnemai/ai-film-production-team. This older copy of the 28 crew roles still works but gets no updates.",
   "author": {
     "name": "Norik Davtian",
     "url": "https://cnemai.com"
   },
-  "homepage": "https://github.com/NorikDavtian/precinema",
-  "repository": "https://github.com/NorikDavtian/precinema",
+  "homepage": "https://github.com/cnemai/precinema",
+  "repository": "https://github.com/cnemai/precinema",
   "keywords": [
     "film",
     "previz",

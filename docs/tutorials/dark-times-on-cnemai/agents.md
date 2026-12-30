@@ -26,7 +26,7 @@ Dark Times (code name *No Dark*) is a thriller in one cinema, about two and a ha
 - No real people's names, likenesses or brands.
 
 ## Crew
-The film crew from the Precinema plugin (`/plugin install film-crew --marketplace NorikDavtian/precinema`) owns the steps. Each role owns one kind of decision; none of them spends by itself.
+The film crew from the Precinema plugin (`/plugin install film-crew --marketplace cnemai/precinema`) owns the steps. Each role owns one kind of decision; none of them spends by itself.
 - **precinema** (concept illustration and storyboards): stages and checks the previz, and renders the stills for concept frames.
 - **crew-assistant-director**: turns each previz shot into a complete shot packet: lens, move, action, line, cast and set.
 - **crew-render-operator**: turns the packet into the render: writes each shot's render prompt from the previz (lens, move, one action, the line, the sound) and queues it on its shot.

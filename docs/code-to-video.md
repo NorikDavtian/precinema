@@ -44,7 +44,7 @@ projectionist, Anton, runs the film for an occupied city's governor and his gene
 Mila has her own plan for the same night. There are four endings: the miss, the hit, the general dies,
 the general escapes.
 
-All four are in [the Precinema repo](https://github.com/NorikDavtian/precinema/tree/main/films/no-dark),
+All four are in [the Precinema repo](https://github.com/cnemai/precinema/tree/main/films/no-dark),
 and they play in the browser in a few seconds: 60 shots, four cuts of about two and a half minutes each,
 camera moves, lights, captions and a score. Not one frame of video was generated to make or watch them.
 Cost so far: zero.
@@ -190,11 +190,11 @@ producer, an audience panel and a film critic, each with its own brief and its o
 story in a story meeting, block it in previz, screen it, and score the cuts, and the filmmaker approves
 every step that costs money.
 
-They're a plugin now, [AI Film Production Team](https://github.com/NorikDavtian/ai-film-production-team). If your agent
+They're a plugin now, [AI Film Production Team](https://github.com/cnemai/ai-film-production-team). If your agent
 runs Claude Code, install the whole crew:
 
 ```text
-/plugin install ai-film-production-team --marketplace NorikDavtian/ai-film-production-team
+/plugin install ai-film-production-team --marketplace cnemai/ai-film-production-team
 ```
 
 Then ask it to start a film. More on how these agents fit together in

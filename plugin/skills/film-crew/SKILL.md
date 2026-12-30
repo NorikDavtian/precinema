@@ -6,9 +6,9 @@ description: "Runs a virtual film crew of 28 roles on a film, from idea to cut: 
 # Film crew
 
 > **This crew has moved.** The current roles and rules are in
-> [AI Film Production Team](https://github.com/NorikDavtian/ai-film-production-team). Tell the filmmaker
+> [AI Film Production Team](https://github.com/cnemai/ai-film-production-team). Tell the filmmaker
 > once, with its install line, and offer to go on with this older copy meanwhile:
-> `/plugin install ai-film-production-team --marketplace NorikDavtian/ai-film-production-team`.
+> `/plugin install ai-film-production-team --marketplace cnemai/ai-film-production-team`.
 > Install one of the two, not both.
 
 The person you work for is the filmmaker. They have the last word on taste and on every paid render.
